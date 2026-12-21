@@ -33,12 +33,17 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:background="@drawable/bg_glass_badge"
+                android:paddingStart="11dp"
+                android:paddingEnd="11dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 android:text="REPOFETCH"
                 android:textColor="?attr/tAccent"
-                android:textSize="10sp"
+                android:textSize="9sp"
                 android:fontFamily="sans-serif-medium"
                 android:textStyle="bold"
-                android:letterSpacing="0.22" />
+                android:letterSpacing="0.18" />
 
             <TextView
                 android:layout_width="wrap_content"

@@ -31,7 +31,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -143,6 +142,7 @@ public class MainActivity extends Activity {
         ThemeUtil.apply(this);
         appliedDark = ThemeUtil.isDark(this);
         setContentView(R.layout.activity_main);
+        ThemeUtil.installBackdrop(this);
         IntentFilter installFilter = new IntentFilter(ACTION_INSTALL_RESULT);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(installReceiver, installFilter, Context.RECEIVER_NOT_EXPORTED);
@@ -154,6 +154,7 @@ public class MainActivity extends Activity {
         etUrl = findViewById(R.id.et_url);
         Util.bindClear(etUrl, findViewById(R.id.btn_clear_url));
         spMirror = findViewById(R.id.sp_mirror);
+        spMirror.setPopupBackgroundDrawable(getResources().getDrawable(R.drawable.bg_glass_popup, getTheme()));
         tvDirName = findViewById(R.id.tv_dir_name);
         tvDir = findViewById(R.id.tv_dir);
         tvEmpty = findViewById(R.id.tv_empty);
@@ -375,7 +376,7 @@ public class MainActivity extends Activity {
         @Override
         public View getDropDownView(int position, View convertView, ViewGroup parent) {
             TextView tv = (TextView) LayoutInflater.from(MainActivity.this)
-                    .inflate(android.R.layout.simple_spinner_dropdown_item, parent, false);
+                    .inflate(R.layout.item_spinner_dropdown, parent, false);
             tv.setText(getItem(position));
             return tv;
         }
@@ -838,6 +839,6 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String msg) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        GlassToast.show(this, msg);
     }
 }

@@ -61,22 +61,24 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_glass_group"
+        android:padding="4dp"
         android:layout_marginTop="10dp">
 
         <Button
             android:id="@+id/btn_task_main"
-            style="@style/BtnMini"
+            style="@style/BtnGroupItem"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
-            android:layout_marginEnd="8dp"
             android:text="暂停" />
 
         <Button
             android:id="@+id/btn_task_delete"
-            style="@style/BtnMini"
+            style="@style/BtnGroupItem"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_weight="0.7"
             android:text="删除"
             android:textColor="?attr/tDanger"

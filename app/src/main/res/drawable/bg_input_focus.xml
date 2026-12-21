@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/tFocusRing" />
+            <corners android:radius="25dp" />
+        </shape>
+    </item>
+    <item android:left="1.5dp" android:top="1.5dp" android:right="1.5dp" android:bottom="2.5dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="?attr/tInputFill" android:endColor="?attr/tBtnGlassBottom" />
+            <corners android:radius="23dp" />
+            <stroke android:width="1.4dp" android:color="?attr/tAccent" />
+        </shape>
+    </item>
+    <item android:left="2.5dp" android:top="2.5dp" android:right="2.5dp" android:bottom="3.5dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:startColor="?attr/tGlassSheen" android:endColor="@android:color/transparent" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</layer-list>

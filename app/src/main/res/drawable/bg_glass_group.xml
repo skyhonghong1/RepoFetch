@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GlassButtonGroup：相关操作共用的一整块液态玻璃 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/tGlassShadow" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="2.5dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="?attr/tBtnGlassTop" android:endColor="?attr/tBtnGlassBottom" />
+            <corners android:radius="999dp" />
+            <stroke android:width="1dp" android:color="?attr/tGlassOutline" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="3.5dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="@android:color/transparent" android:endColor="?attr/tGlassCaustic" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="3.5dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:startColor="?attr/tBtnSheen" android:endColor="@android:color/transparent" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    <item android:left="2.5dp" android:top="2.5dp" android:right="2.5dp" android:bottom="4dp">
+        <shape android:shape="rectangle">
+            <stroke android:width="1dp" android:color="?attr/tGlassBorder" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</layer-list>

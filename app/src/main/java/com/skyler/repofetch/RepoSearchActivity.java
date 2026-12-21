@@ -25,7 +25,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -90,6 +89,7 @@ public class RepoSearchActivity extends Activity {
         ThemeUtil.apply(this);
         appliedDark = ThemeUtil.isDark(this);
         setContentView(R.layout.activity_repo_search);
+        ThemeUtil.installBackdrop(this);
         dm = DownloadManager.get(this);
 
         etSearch = findViewById(R.id.et_search);
@@ -212,9 +212,9 @@ public class RepoSearchActivity extends Activity {
     }
 
     private void styleScope(Button b, boolean selected) {
-        b.setBackgroundResource(selected ? R.drawable.bg_btn : R.drawable.bg_btn_ghost);
-        b.setTextColor(Util.color(this, selected ? R.attr.tAccentInk : R.attr.tText));
-        b.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+        b.setBackgroundResource(selected ? R.drawable.bg_glass_lens_ripple : R.drawable.bg_glass_tab_item);
+        b.setTextColor(Util.color(this, selected ? R.attr.tText : R.attr.tSub));
+        b.setTypeface(Typeface.create("sans-serif-medium", selected ? Typeface.BOLD : Typeface.NORMAL));
     }
 
     private void updateScopeButtons() {
@@ -832,6 +832,6 @@ public class RepoSearchActivity extends Activity {
     }
 
     private void toast(String msg) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        GlassToast.show(this, msg);
     }
 }

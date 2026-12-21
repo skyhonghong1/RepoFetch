@@ -30,31 +30,46 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_glass_group"
+        android:padding="4dp"
         android:layout_marginTop="12dp">
 
         <Button
             android:id="@+id/btn_open_file"
-            style="@style/BtnMini"
+            style="@style/BtnGroupItem"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_weight="1.15"
-            android:layout_marginEnd="8dp"
             android:text="打开文件" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="?attr/tGlassDivider" />
 
         <Button
             android:id="@+id/btn_open_dir"
-            style="@style/BtnMini"
+            style="@style/BtnGroupItem"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
-            android:layout_marginEnd="8dp"
             android:text="打开文件夹" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="?attr/tGlassDivider" />
 
         <Button
             android:id="@+id/btn_delete"
-            style="@style/BtnMini"
+            style="@style/BtnGroupItem"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
             android:layout_weight="0.72"
             android:text="删除"
             android:textColor="?attr/tDanger" />

@@ -8,6 +8,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Point;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -25,7 +26,6 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,6 +90,7 @@ public class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         ThemeUtil.apply(this);
         setContentView(R.layout.activity_settings);
+        ThemeUtil.installBackdrop(this);
 
         svSettings = findViewById(R.id.sv_settings);
         llMirrors = findViewById(R.id.ll_mirrors);
@@ -104,6 +105,8 @@ public class SettingsActivity extends Activity {
         btnSaveToken = findViewById(R.id.btn_save_token);
         btnClearToken = findViewById(R.id.btn_clear_token);
         cbProxy = findViewById(R.id.cb_proxy);
+        int switchGap = Math.round(6 * getResources().getDisplayMetrics().density);
+        cbProxy.setButtonDrawable(new InsetDrawable(new GlassSwitchDrawable(this), 0, 0, switchGap, 0));
         rgTheme = findViewById(R.id.rg_theme);
         rbSystem = findViewById(R.id.rb_theme_system);
         rbDark = findViewById(R.id.rb_theme_dark);
@@ -199,6 +202,14 @@ public class SettingsActivity extends Activity {
         super.onSaveInstanceState(outState);
         if (svSettings != null) outState.putInt("scroll_y", svSettings.getScrollY());
         if (tvTestResult != null) outState.putString("test_result", tvTestResult.getText().toString());
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // 动态镜像行共用同一个单选 id，系统恢复视图状态时会把选中态冲掉；
+        // 这里按持久化的实际镜像源重建列表，保证主题切换 / 旋转后选中玻璃圆片与真实状态一致。
+        reloadMirrors();
     }
 
     private SharedPreferences cfg() {
@@ -467,6 +478,7 @@ public class SettingsActivity extends Activity {
             TextView name = row.findViewById(R.id.tv_name);
             TextView prefix = row.findViewById(R.id.tv_prefix);
             RadioButton rb = row.findViewById(R.id.rb);
+            rb.setButtonDrawable(new GlassRadioDrawable(SettingsActivity.this));
             TextView del = row.findViewById(R.id.tv_del);
             ImageView handle = row.findViewById(R.id.iv_drag_handle);
 
@@ -676,6 +688,6 @@ public class SettingsActivity extends Activity {
     }
 
     private void toast(String msg) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        GlassToast.show(this, msg);
     }
 }

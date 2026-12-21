@@ -1,17 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/tRipple">
+<!-- GlassButton clear：透明液态玻璃胶囊 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/tRipple">
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="?attr/tCard2" />
-            <corners android:radius="16dp" />
-            <stroke android:width="1dp" android:color="?attr/tBtnStroke" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="?attr/tGlassShadow" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+            <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="3dp">
+                <shape android:shape="rectangle">
+                    <gradient android:angle="270" android:startColor="?attr/tBtnGlassTop" android:endColor="?attr/tBtnGlassBottom" />
+                    <corners android:radius="999dp" />
+                    <stroke android:width="1dp" android:color="?attr/tBtnStroke" />
+                </shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="4dp">
+                <shape android:shape="rectangle">
+                    <gradient android:angle="270" android:startColor="@android:color/transparent" android:endColor="?attr/tGlassCaustic" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="4dp">
+                <shape android:shape="rectangle">
+                    <gradient android:angle="315" android:startColor="?attr/tBtnSheen" android:endColor="@android:color/transparent" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+            <item android:left="2.5dp" android:top="2.5dp" android:right="2.5dp" android:bottom="4.5dp">
+                <shape android:shape="rectangle">
+                    <stroke android:width="1dp" android:color="?attr/tGlassBorder" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
             <solid android:color="#FFFFFFFF" />
-            <corners android:radius="16dp" />
+            <corners android:radius="999dp" />
         </shape>
     </item>
 </ripple>

@@ -45,6 +45,23 @@ Android 端的 GitHub Release 资源下载工具。**只提供 Android APK，不
 - **网络代理**：HTTP 代理开关 + host/port；**勾选/取消勾选或修改地址后必须点击「保存代理设置」才生效**，保存时弹「保存成功」提示，未点击保存的临时改动不会影响下载、搜索或上方延迟测速。HTTP 代理**只作用于直连**：「直连 GitHub」下载/测速、GitHub API（搜索、读取范围、Token 验证）和直连签名链接走 HTTP 代理；其他镜像源下载与测速始终直连网络，不受代理开关影响
 - **GitHub Token**：粘贴后先向 `api.github.com` 验证，验证通过才保存；Keystore 加密存储在本机，只发给 `api.github.com`，绝不发给镜像站；用于提升 API 查询额度（带 Token 5000 次/小时，匿名 60 次/小时）、读取 Star 的公开仓库和自己创建的公开仓库（搜索公开仓库不需要 Token）。推荐使用不勾任何权限的 Classic Token；带 `repo` 等权限的 Token 也能用但会提示风险，App 仍只显示公开仓库。**覆盖更新不会清除已保存的 Token**（同签名覆盖保留加密存储；检测到 1.2 及以前旧版明文 Token 时会自动验证并迁移保留）
 
+## 液态玻璃组件（v1.7.0「Liquid Glass · 全界面玻璃化」）
+
+参考 `liquid-glass-lab` 的组件语义与光学材质（官方工程为 WebGL2 Web 组件，本项目是原生 Java Android，因此按其视觉/交互规范在原生 Canvas + Drawable 中还原，不引入 WebView 依赖）：
+
+- **动态液态背景 `LiquidBackdropView`**：三张页面最底层铺设缓慢漂移的高饱和粉/薰衣草/蜜桃/水蓝柔光团、两条旋转折射光弧与上浮玻璃泡泡；半透明玻璃卡片与胶囊按钮叠在其上，能透出后方流动的色彩层次。系统关闭动画（`ANIMATOR_DURATION_SCALE = 0`）时自动静止
+- **多层光学玻璃 Drawable**：投影 + 半透明玻璃体 + 外描边 + 顶部镜面 sheen + 底部暖粉焦散 + 内亮边；卡片 28dp 圆角、输入/胶囊 999dp、弹窗 38dp 圆角，全部使用浅/深两套主题色，正文对比度保持清晰
+- **GlassCard / GlassButton / GlassButtonGroup**：主页、设置、搜索、弹窗列表的卡片与按钮全部玻璃化；下载记录与下载任务的多个操作收进一整块 `bg_glass_group` 玻璃胶囊，内部用普通玻璃按钮项与细分隔线（保留全部原控件 ID 与点击逻辑）
+- **GlassTabsGroup（真滑动透镜）**：设置页主题选择器继承 `RadioGroup`，子项仍是原来的三个 `RadioButton`；选中项下方有一枚 340ms 缓动滑动的液态玻璃透镜，切换主题/重建后仍精确落位
+- **GlassSwitchDrawable / GlassRadioDrawable**：网络代理 CheckBox 与镜像单选 RadioButton 改用自定义玻璃开关 Drawable——玻璃轨道 + 磨砂圆钮 + 果冻回弹，镜像选中态为粉紫渐变玻璃圆片 + 白色圆点；控件类型、ID、`isChecked()` 逻辑完全不变
+- **GlassInput / GlassSearch**：输入框为双层玻璃底 + 顶部高光，获得焦点时出现粉色 focus ring
+- **GlassBadge / GlassTabs**：三页顶部 `REPOFETCH` / `DISCOVER` / `PREFERENCES` 眉标改为玻璃小徽章；搜索范围按钮改为玻璃分段轨道 + 选中透镜（带 Ripple）
+- **GlassSelect / GlassPopup**：镜像 Spinner 使用玻璃下拉弹层与自定义玻璃下拉项，选中/按下列带粉紫玻璃高亮
+- **GlassDialog**：AlertDialog 与自定义 Release 弹窗改为 38dp 圆角玻璃面板 + 玻璃胶囊按钮；标题、列表文字与按钮在深浅色下均清晰可读
+- **GlassToast**：替换系统 Toast 为页面底部居中的液态玻璃通知胶囊（粉紫圆点 + 玻璃主体 + 弹入/淡出），调用处不变
+- **修复**：设置页主题切换/重建时，动态镜像行共用同一单选 id 导致选中态被系统状态恢复冲掉的问题；现在重建后会按持久化的真实镜像源重新勾选，玻璃单选圆片与实际下载使用的镜像始终一致
+- 未引入会改变原交互的组件：`GlassSlideToConfirm`（原按钮是点击即下载，改滑动会改变交互）、`GlassAccordion`（不会折叠现有说明文字）、`RangeSlider` / `GlassDateReel`（项目无对应输入场景）、`GlassMenu` / `GlassPopover`（项目只有 Spinner 与 AlertDialog，已由 GlassSelect/GlassDialog 覆盖）
+
 ## 视觉设计（v1.6.0「Soft Bloom / 蜜桃粉雾 · 夜莓玻璃」）
 
 - 面向更轻盈柔和的女性向审美：奶桃粉到淡紫的柔光渐变背景，叠加粉、薰衣草、蜜桃色径向光晕与两枚低透明度玻璃泡泡，半透明渐变卡片透出后方色彩层次（Android 7 起即可用，不依赖 Android 12 的 RenderEffect）
@@ -72,5 +89,6 @@ ANDROID_SDK=$HOME/Android/Sdk bash build.sh   # 需要 JDK 17 + android-35 platf
 - 部分系统文件提供器会按 MIME 给文件自动加后缀，下载完成后自动改回原始文件名
 - 从 1.2 升级到 1.3 时自动重建默认镜像列表（移除旧收录制源），保留用户自己添加的通用前缀源
 - 已在 Android 7.1 (API 25) 模拟器上实测 v1.5.4：下载记录点「打开文件」对 APK 通过 PackageInstaller 会话跳转系统安装界面，Release 链接完整下载并写入记录、公开仓库搜索结果正常；输入框删除按钮、镜像长按拖动排序、直连与 HTTP 代理绑定等 v1.5 功能回归正常。v1.5 已实测：五处输入框「删除」按钮清空、镜像手柄长按拖动排序并持久化且与选中态同步、直连行无删除按钮、启用失效 HTTP 代理后镜像源测速仍可用而直连失败（关闭代理后 6/6 可用）、代理保存弹窗、指定说明文字已移除、搜索页/仓库搜索回归正常、主题切换仍留在设置页
+- 已在 Android 7.1 (API 25) 模拟器上实测 v1.7.0：浅色/深色主页、设置页、搜索页、Spinner 玻璃弹层、玻璃 Toast、玻璃 Switch 开关、玻璃 Radio 选中态、AlertDialog 与自定义 Release 弹窗均显示正常；主题切换仍停留在设置页且重建后镜像选中态正确；搜索 `RepoFetch` 返回 54 个公开仓库，并通过镜像完整下载 v1.6.0 APK（183.0 KB）生成下载记录；全部旧控件 ID 零缺失零移除，版本号升级为 `versionCode 12 / versionName 1.7.0`
 - 已在 Android 7.1 (API 25) 模拟器上实测 v1.6.0：浅色/深色主页、设置页、搜索页、圆角玻璃 AlertDialog、Release 弹窗与搜索 `openclaw`/`RepoFetch` 正常；深色下输入 v1.5.4 Release 直链成功下载 125332 字节 APK 并生成新下载记录卡片；主题切换仍停留在设置页；全部旧控件 ID 零缺失零移除，Java 绑定无缺失
 - Android 11 起系统不允许把 `Download` 目录或存储根目录直接授权给应用，选择位置时若被拦截，先新建一个文件夹再选它

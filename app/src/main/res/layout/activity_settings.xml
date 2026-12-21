@@ -32,12 +32,17 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_badge"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="11dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
                     android:text="PREFERENCES"
                     android:textColor="?attr/tAccent"
-                    android:textSize="10sp"
+                    android:textSize="9sp"
                     android:fontFamily="sans-serif-medium"
                     android:textStyle="bold"
-                    android:letterSpacing="0.22" />
+                    android:letterSpacing="0.18" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -75,27 +80,29 @@
                 android:layout_height="wrap_content"
                 android:text="主题" />
 
-            <RadioGroup
+            <com.skyler.repofetch.GlassTabsGroup
                 android:id="@+id/rg_theme"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
+                android:background="@drawable/bg_glass_track"
+                android:padding="4dp"
                 android:orientation="horizontal">
 
                 <RadioButton
                     android:id="@+id/rb_theme_system"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
                     android:minWidth="0dp"
                     android:minHeight="0dp"
-                    android:background="@drawable/bg_option_selector"
-                    android:gravity="center_vertical"
-                    android:paddingStart="9dp"
-                    android:paddingEnd="5dp"
-                    android:buttonTint="?attr/tAccent"
+                    android:background="@android:color/transparent"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
                     android:text="跟随系统"
-                    android:textColor="?attr/tText"
+                    android:textColor="?attr/tSub"
                     android:textSize="12sp"
                     android:fontFamily="sans-serif-medium"
                     android:singleLine="true"
@@ -104,18 +111,18 @@
                 <RadioButton
                     android:id="@+id/rb_theme_dark"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="7dp"
+                    android:layout_marginStart="2dp"
                     android:minWidth="0dp"
                     android:minHeight="0dp"
-                    android:background="@drawable/bg_option_selector"
-                    android:gravity="center_vertical"
-                    android:paddingStart="9dp"
-                    android:paddingEnd="5dp"
-                    android:buttonTint="?attr/tAccent"
+                    android:background="@android:color/transparent"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
                     android:text="深色"
-                    android:textColor="?attr/tText"
+                    android:textColor="?attr/tSub"
                     android:textSize="12sp"
                     android:fontFamily="sans-serif-medium"
                     android:singleLine="true" />
@@ -123,22 +130,22 @@
                 <RadioButton
                     android:id="@+id/rb_theme_light"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="7dp"
+                    android:layout_marginStart="2dp"
                     android:minWidth="0dp"
                     android:minHeight="0dp"
-                    android:background="@drawable/bg_option_selector"
-                    android:gravity="center_vertical"
-                    android:paddingStart="9dp"
-                    android:paddingEnd="5dp"
-                    android:buttonTint="?attr/tAccent"
+                    android:background="@android:color/transparent"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
                     android:text="浅色"
-                    android:textColor="?attr/tText"
+                    android:textColor="?attr/tSub"
                     android:textSize="12sp"
                     android:fontFamily="sans-serif-medium"
                     android:singleLine="true" />
-            </RadioGroup>
+            </com.skyler.repofetch.GlassTabsGroup>
         </LinearLayout>
 
         <!-- 下载位置 -->
@@ -355,7 +362,7 @@
                 android:textColor="?attr/tText"
                 android:textSize="13sp"
                 android:lineSpacingExtra="2dp"
-                android:buttonTint="?attr/tAccent" />
+                android:drawablePadding="10dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -511,7 +518,7 @@
             android:id="@+id/tv_about"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="安卓GitHub下载 1.6.0 · 仅支持 Android"
+            android:text="安卓GitHub下载 1.7.0 · 仅支持 Android"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:letterSpacing="0.03"

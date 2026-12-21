@@ -24,7 +24,7 @@ import java.util.Locale;
 public class GitHubApi {
 
     private static final String BASE = "https://api.github.com";
-    private static final String UA = "RepoFetch/1.6.0 (Android)";
+    private static final String UA = "RepoFetch/1.7.0 (Android)";
 
     public static class ApiException extends Exception {
         public int code;

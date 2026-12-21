@@ -7,7 +7,16 @@
     <attr name="tGlassTop" format="color" />
     <attr name="tGlassBottom" format="color" />
     <attr name="tGlassBorder" format="color" />
+    <attr name="tGlassOutline" format="color" />
+    <attr name="tGlassSheen" format="color" />
+    <attr name="tGlassCaustic" format="color" />
+    <attr name="tGlassShadow" format="color" />
+    <attr name="tGlassDivider" format="color" />
     <attr name="tInputFill" format="color" />
+    <attr name="tBtnGlassTop" format="color" />
+    <attr name="tBtnGlassBottom" format="color" />
+    <attr name="tBtnStroke" format="color" />
+    <attr name="tBtnSheen" format="color" />
     <attr name="tText" format="color" />
     <attr name="tSub" format="color" />
     <attr name="tAccent" format="color" />
@@ -16,12 +25,17 @@
     <attr name="tAccentInk" format="color" />
     <attr name="tAccentGradStart" format="color" />
     <attr name="tAccentGradEnd" format="color" />
+    <attr name="tAccentGlow" format="color" />
+    <attr name="tAccentSheen" format="color" />
     <attr name="tDanger" format="color" />
     <attr name="tDangerSoft" format="color" />
-    <attr name="tBtnStroke" format="color" />
     <attr name="tBtnPrimaryLine" format="color" />
     <attr name="tRipple" format="color" />
     <attr name="tTrack" format="color" />
+    <attr name="tFocusRing" format="color" />
+    <attr name="tLensTop" format="color" />
+    <attr name="tLensBottom" format="color" />
+    <attr name="tLensBorder" format="color" />
     <attr name="tOk" format="color" />
     <attr name="tWarn" format="color" />
     <attr name="tSlow" format="color" />
@@ -30,4 +44,5 @@
     <attr name="tGlowPink" format="color" />
     <attr name="tGlowLavender" format="color" />
     <attr name="tGlowPeach" format="color" />
+    <attr name="tGlowAqua" format="color" />
 </resources>

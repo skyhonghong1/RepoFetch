@@ -1,21 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/tRipple">
+<!-- GlassButton tinted：粉紫液态玻璃胶囊 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/tRipple">
     <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="0"
-                android:startColor="?attr/tAccentGradStart"
-                android:endColor="?attr/tAccentGradEnd"
-                android:type="linear" />
-            <corners android:radius="16dp" />
-            <stroke android:width="1dp" android:color="?attr/tBtnPrimaryLine" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="?attr/tAccentGlow" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+            <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="3dp">
+                <shape android:shape="rectangle">
+                    <gradient android:angle="0" android:startColor="?attr/tAccentGradStart" android:endColor="?attr/tAccentGradEnd" />
+                    <corners android:radius="999dp" />
+                    <stroke android:width="1dp" android:color="?attr/tBtnPrimaryLine" />
+                </shape>
+            </item>
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="4dp">
+                <shape android:shape="rectangle">
+                    <gradient android:angle="270" android:startColor="?attr/tAccentSheen" android:endColor="?attr/tAccentGlow" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+            <item android:left="2.5dp" android:top="2.5dp" android:right="2.5dp" android:bottom="4.5dp">
+                <shape android:shape="rectangle">
+                    <stroke android:width="1dp" android:color="?attr/tAccentSheen" />
+                    <corners android:radius="999dp" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
             <solid android:color="#FFFFFFFF" />
-            <corners android:radius="16dp" />
+            <corners android:radius="999dp" />
         </shape>
     </item>
 </ripple>
