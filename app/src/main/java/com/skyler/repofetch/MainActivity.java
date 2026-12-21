@@ -1,19 +1,16 @@
 package com.skyler.repofetch;
 
-import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,25 +19,25 @@ import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
 
+    private static final int REQ_DIR_IMPORT = 101;
+    private static final int REQ_DIR_CHANGE = 102;
+
     private EditText etUrl;
     private Spinner spMirror;
-    private TextView tvRepo, tvStatus, tvSpeed, tvDir, tvEmpty, tvMirrorHint;
+    private TextView tvRepo, tvStatus, tvSpeed, tvDirName, tvDir, tvEmpty, tvMirrorHint;
     private ProgressBar pb;
     private View cardStatus;
     private ListView lv;
@@ -55,13 +52,14 @@ public class MainActivity extends Activity {
     private boolean busy;
     private boolean spinnerReady;
     private String lastAutoText;
-    private String pendingImport;
+    private LinkTarget pendingTarget;
     private long startTime;
     private long startBytes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.apply(this);
         setContentView(R.layout.activity_main);
 
         etUrl = findViewById(R.id.et_url);
@@ -69,6 +67,7 @@ public class MainActivity extends Activity {
         tvRepo = findViewById(R.id.tv_repo);
         tvStatus = findViewById(R.id.tv_status);
         tvSpeed = findViewById(R.id.tv_speed);
+        tvDirName = findViewById(R.id.tv_dir_name);
         tvDir = findViewById(R.id.tv_dir);
         tvEmpty = findViewById(R.id.tv_empty);
         tvMirrorHint = findViewById(R.id.tv_mirror_hint);
@@ -85,37 +84,31 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
-
         findViewById(R.id.btn_paste).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 pasteFromClipboard();
             }
         });
-
         btnImport.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 startImport(etUrl.getText().toString());
             }
         });
-
         findViewById(R.id.btn_test).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 quickTest();
             }
         });
-
         tvDir.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                toast("文件位置：内部存储 / Download/" + Downloader.DIR_NAME);
+                pickDir(REQ_DIR_CHANGE);
             }
         });
-
-        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                showItemMenu(adapter.getItem(position));
+        tvDirName.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pickDir(REQ_DIR_CHANGE);
             }
         });
-
         spMirror.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (!spinnerReady || position < 0 || position >= mirrors.size()) return;
@@ -128,6 +121,10 @@ public class MainActivity extends Activity {
         });
 
         handleIntent(getIntent());
+
+        if (!Prefs.hasDir(this) && !Prefs.dirPrompted(this)) {
+            promptFirstRun();
+        }
     }
 
     @Override
@@ -142,6 +139,71 @@ public class MainActivity extends Activity {
         super.onResume();
         loadMirrors();
         refreshHistory();
+        updateDirLabel();
+    }
+
+    private void promptFirstRun() {
+        Prefs.setDirPrompted(this);
+        new AlertDialog.Builder(this)
+                .setTitle("先选择下载位置")
+                .setMessage("没有默认下载目录，下载前需要你手动指定一个文件夹。选一次之后会一直用它。\n\n如果系统不允许选 Download 或存储根目录（Android 11 起限制），请先新建一个文件夹再选它。")
+                .setNegativeButton("稍后", null)
+                .setPositiveButton("去选择", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        pickDir(REQ_DIR_CHANGE);
+                    }
+                })
+                .show();
+    }
+
+    private void pickDir(int reqCode) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            startActivityForResult(i, reqCode);
+        } catch (Exception e) {
+            toast("系统里没有可用的文件选择器");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_DIR_IMPORT && requestCode != REQ_DIR_CHANGE) return;
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Exception ignored) {
+            }
+            Prefs.setDir(this, uri.toString(), Util.dirName(uri));
+            updateDirLabel();
+            if (pendingTarget != null) {
+                LinkTarget t = pendingTarget;
+                pendingTarget = null;
+                startDownload(t);
+            } else {
+                toast("下载位置已保存");
+            }
+        } else {
+            toast("没有选择文件夹");
+        }
+    }
+
+    private void updateDirLabel() {
+        if (Prefs.hasDir(this)) {
+            String name = Prefs.dirName(this);
+            tvDirName.setText("位置：" + (name.length() == 0 ? "已选文件夹" : name));
+            tvDirName.setTextColor(Util.color(this, R.attr.tSub));
+        } else {
+            tvDirName.setText("下载位置：未选择");
+            tvDirName.setTextColor(Util.color(this, R.attr.tDanger));
+        }
+        tvDir.setText(Prefs.hasDir(this) ? "更改位置" : "选择位置");
     }
 
     private void loadMirrors() {
@@ -166,11 +228,8 @@ public class MainActivity extends Activity {
     }
 
     private void updateMirrorHint(MirrorStore.Mirror m) {
-        if (m.prefix.length() == 0) {
-            tvMirrorHint.setText("直连 api.github.com / github.com");
-        } else {
-            tvMirrorHint.setText(m.prefix);
-        }
+        tvMirrorHint.setText(m.prefix.length() == 0
+                ? "直连 github.com / raw.githubusercontent.com" : m.prefix);
         tvMirrorHint.setVisibility(View.VISIBLE);
     }
 
@@ -184,11 +243,8 @@ public class MainActivity extends Activity {
                         m.prefix + "https://raw.githubusercontent.com/github/gitignore/main/README.md");
                 ui.post(new Runnable() {
                     public void run() {
-                        if (ms < 0) {
-                            tvMirrorHint.setText("当前镜像不可用：" + m.label());
-                        } else {
-                            tvMirrorHint.setText("当前镜像 " + ms + " ms · " + m.label());
-                        }
+                        tvMirrorHint.setText(ms < 0 ? ("当前镜像不可用：" + m.label())
+                                : ("当前镜像 " + ms + " ms · " + m.label()));
                     }
                 });
             }
@@ -212,16 +268,12 @@ public class MainActivity extends Activity {
 
     private void pasteFromClipboard() {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm == null || !cm.hasPrimaryClip()) {
+        if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null
+                || cm.getPrimaryClip().getItemCount() == 0) {
             toast("剪切板是空的");
             return;
         }
-        ClipData clip = cm.getPrimaryClip();
-        if (clip == null || clip.getItemCount() == 0) {
-            toast("剪切板是空的");
-            return;
-        }
-        CharSequence cs = clip.getItemAt(0).coerceToText(this);
+        CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
         String text = cs == null ? "" : cs.toString().trim();
         if (text.length() == 0) {
             toast("剪切板是空的");
@@ -237,23 +289,33 @@ public class MainActivity extends Activity {
             toast("正在下载中，请稍候");
             return;
         }
-        final Repo repo = Repo.parse(text);
-        if (repo == null) {
-            toast("没识别到 GitHub 仓库，示例：https://github.com/owner/repo");
+        final LinkTarget target = LinkTarget.parse(text);
+        if (target == null) {
+            toast("没识别到 GitHub 链接，示例：https://github.com/owner/repo");
             return;
         }
-        if (Build.VERSION.SDK_INT < 29
-                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            pendingImport = text;
-            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 7);
+        if (!Prefs.hasDir(this)) {
+            pendingTarget = target;
+            new AlertDialog.Builder(this)
+                    .setTitle("还没选择下载位置")
+                    .setMessage("下载前先选一个文件夹，之后会一直用它。如果选不到 Download 目录，先新建一个文件夹再选。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("去选择", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface dialog, int which) {
+                            pickDir(REQ_DIR_IMPORT);
+                        }
+                    })
+                    .show();
             return;
         }
+        startDownload(target);
+    }
 
+    private void startDownload(final LinkTarget target) {
         busy = true;
         btnImport.setEnabled(false);
         cardStatus.setVisibility(View.VISIBLE);
-        tvRepo.setText(repo.full());
+        tvRepo.setText(target.title());
         pb.setProgress(0);
         tvStatus.setText("准备下载…");
         tvSpeed.setText("");
@@ -262,9 +324,11 @@ public class MainActivity extends Activity {
         startBytes = 0;
 
         final String prefix = MirrorStore.findSelected(this).prefix;
+        final String treeUri = Prefs.dirUri(this);
+
         pool.execute(new Runnable() {
             public void run() {
-                Downloader.run(MainActivity.this, repo, prefix, new Downloader.Cb() {
+                Downloader.run(MainActivity.this, target, prefix, treeUri, new Downloader.Cb() {
                     public void onStage(final String msg) {
                         ui.post(new Runnable() {
                             public void run() {
@@ -277,8 +341,8 @@ public class MainActivity extends Activity {
                         ui.post(new Runnable() {
                             public void run() {
                                 if (total > 0) pb.setProgress((int) (done * 100 / total));
-                                tvStatus.setText(Repo.prettySize(done)
-                                        + (total > 0 ? " / " + Repo.prettySize(total) : ""));
+                                tvStatus.setText(Util.prettySize(done)
+                                        + (total > 0 ? " / " + Util.prettySize(total) : ""));
                                 long dt = System.currentTimeMillis() - startTime;
                                 if (dt > 400) {
                                     double kbps = (done - startBytes) / 1024.0 / (dt / 1000.0);
@@ -288,25 +352,27 @@ public class MainActivity extends Activity {
                         });
                     }
 
-                    public void onDone(final String uri, final String filename, final long size,
-                                       final String branch) {
+                    public void onDone(final String docUri, final String filename, final long size,
+                                       final String label) {
                         ui.post(new Runnable() {
                             public void run() {
                                 finishDownload();
                                 pb.setProgress(100);
                                 tvStatus.setText("完成 · " + filename);
-                                tvSpeed.setText(Repo.prettySize(size));
+                                tvSpeed.setText(Util.prettySize(size));
                                 HistoryStore.Item it = new HistoryStore.Item();
                                 it.filename = filename;
-                                it.uri = uri;
+                                it.uri = docUri;
+                                it.dirUri = treeUri;
+                                it.mime = Util.mimeOf(filename);
+                                it.owner = target.owner;
+                                it.repo = target.repo;
+                                it.branch = label == null ? "" : label;
                                 it.size = size;
                                 it.time = System.currentTimeMillis();
-                                it.owner = repo.owner;
-                                it.repo = repo.name;
-                                it.branch = branch;
                                 HistoryStore.add(MainActivity.this, it);
                                 refreshHistory();
-                                toast("已保存到 下载/" + Downloader.DIR_NAME);
+                                toast("已保存到 " + Prefs.dirName(MainActivity.this));
                             }
                         });
                     }
@@ -331,70 +397,61 @@ public class MainActivity extends Activity {
         btnImport.setEnabled(true);
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 7) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                String t = pendingImport;
-                pendingImport = null;
-                if (t != null) startImport(t);
-            } else {
-                toast("没有存储权限，无法保存文件");
-            }
-        }
-    }
-
     private void refreshHistory() {
         adapter.setData(HistoryStore.load(this));
         tvEmpty.setVisibility(adapter.getCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
-    private void showItemMenu(final HistoryStore.Item it) {
-        final String[] actions = new String[]{"打开", "分享", "复制仓库链接", "删除记录"};
-        new AlertDialog.Builder(this)
-                .setTitle(it.filename)
-                .setItems(actions, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (which == 0) openZip(it);
-                        else if (which == 1) shareZip(it);
-                        else if (which == 2) {
-                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null) {
-                                cm.setPrimaryClip(ClipData.newPlainText("repo",
-                                        "https://github.com/" + it.owner + "/" + it.repo));
-                                toast("已复制仓库链接");
-                            }
-                        } else {
-                            HistoryStore.removeUri(MainActivity.this, it.uri);
-                            refreshHistory();
-                        }
-                    }
-                })
-                .show();
-    }
-
-    private void openZip(HistoryStore.Item it) {
+    private void openFile(HistoryStore.Item it) {
         try {
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(Uri.parse(it.uri), "application/zip");
+            i.setDataAndType(Uri.parse(it.uri), it.mime);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception e) {
-            toast("没有能打开 zip 的应用，可用文件管理器打开 下载/" + Downloader.DIR_NAME);
+            toast("没有能打开该文件的应用，可以点「打开文件夹」用它对应的应用打开");
         }
     }
 
-    private void shareZip(HistoryStore.Item it) {
+    private void openFolder(HistoryStore.Item it) {
+        String tree = it.dirUri.length() > 0 ? it.dirUri : Prefs.dirUri(this);
+        if (tree.length() == 0) {
+            toast("还没有选择下载位置");
+            return;
+        }
         try {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType("application/zip");
-            i.putExtra(Intent.EXTRA_STREAM, Uri.parse(it.uri));
-            i.putExtra(Intent.EXTRA_SUBJECT, it.filename);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(i, "分享压缩包"));
+            Uri treeUri = Uri.parse(tree);
+            String docId = DocumentsContract.getTreeDocumentId(treeUri);
+            Uri doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(doc, DocumentsContract.Document.MIME_TYPE_DIR);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
         } catch (Exception e) {
-            toast("分享失败");
+            toast("打不开文件夹，请用系统文件管理器查看");
+        }
+    }
+
+    private void confirmDelete(final HistoryStore.Item it) {
+        new AlertDialog.Builder(this)
+                .setTitle("删除 · " + it.filename)
+                .setItems(new String[]{"只删除记录（文件保留）", "删除记录和文件"},
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) {
+                                if (which == 1) deleteFile(it);
+                                HistoryStore.removeUri(MainActivity.this, it.uri);
+                                refreshHistory();
+                            }
+                        })
+                .show();
+    }
+
+    private void deleteFile(HistoryStore.Item it) {
+        try {
+            boolean ok = DocumentsContract.deleteDocument(getContentResolver(), Uri.parse(it.uri));
+            if (!ok) toast("文件删除失败，可到文件夹里手动删除");
+        } catch (Exception e) {
+            toast("文件删除失败，可到文件夹里手动删除");
         }
     }
 
@@ -404,7 +461,6 @@ public class MainActivity extends Activity {
 
     private class HistoryAdapter extends BaseAdapter {
         private final List<HistoryStore.Item> data = new ArrayList<HistoryStore.Item>();
-        private final SimpleDateFormat fmt = new SimpleDateFormat("MM-dd HH:mm");
 
         public void setData(List<HistoryStore.Item> items) {
             data.clear();
@@ -429,13 +485,28 @@ public class MainActivity extends Activity {
             if (v == null) {
                 v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_history, parent, false);
             }
-            HistoryStore.Item it = data.get(position);
+            final HistoryStore.Item it = data.get(position);
             TextView name = v.findViewById(R.id.tv_name);
             TextView meta = v.findViewById(R.id.tv_meta);
             name.setText(it.filename);
-            String when = it.time > 0 ? fmt.format(new Date(it.time)) : "";
             meta.setText(it.owner + "/" + it.repo + " · " + it.branch + " · "
-                    + Repo.prettySize(it.size) + " · " + when);
+                    + Util.prettySize(it.size) + " · " + Util.timeStr(it.time));
+
+            v.findViewById(R.id.btn_open_file).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View w) {
+                    openFile(it);
+                }
+            });
+            v.findViewById(R.id.btn_open_dir).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View w) {
+                    openFolder(it);
+                }
+            });
+            v.findViewById(R.id.btn_delete).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View w) {
+                    confirmDelete(it);
+                }
+            });
             return v;
         }
     }

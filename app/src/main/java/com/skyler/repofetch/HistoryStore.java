@@ -9,16 +9,18 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 下载记录，最多保留 80 条。 */
+/** 下载记录，最多保留 120 条。 */
 public class HistoryStore {
 
     private static final String PREF = "history";
     private static final String KEY = "items";
-    private static final int MAX = 80;
+    private static final int MAX = 120;
 
     public static class Item {
         public String filename = "";
         public String uri = "";
+        public String dirUri = "";
+        public String mime = "application/octet-stream";
         public String owner = "";
         public String repo = "";
         public String branch = "";
@@ -40,6 +42,8 @@ public class HistoryStore {
                 Item it = new Item();
                 it.filename = o.optString("filename", "");
                 it.uri = o.optString("uri", "");
+                it.dirUri = o.optString("dirUri", "");
+                it.mime = o.optString("mime", "application/octet-stream");
                 it.owner = o.optString("owner", "");
                 it.repo = o.optString("repo", "");
                 it.branch = o.optString("branch", "");
@@ -59,6 +63,8 @@ public class HistoryStore {
                 JSONObject o = new JSONObject();
                 o.put("filename", it.filename);
                 o.put("uri", it.uri);
+                o.put("dirUri", it.dirUri);
+                o.put("mime", it.mime);
                 o.put("owner", it.owner);
                 o.put("repo", it.repo);
                 o.put("branch", it.branch);

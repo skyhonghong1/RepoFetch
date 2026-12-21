@@ -1,36 +1,29 @@
 package com.skyler.repofetch;
 
-import android.annotation.TargetApi;
-import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
+import android.provider.DocumentsContract;
 
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.Set;
 
-/** 下载 GitHub 仓库 zip 包，支持镜像前缀。 */
+/** 按链接类型下载到用户选择的目录（SAF），不改变文件本身格式。 */
 public class Downloader {
-
-    public static final String DIR_NAME = "RepoFetch";
 
     public interface Cb {
         void onStage(String msg);
 
         void onProgress(long done, long total);
 
-        void onDone(String uri, String filename, long size, String branch);
+        void onDone(String docUri, String filename, long size, String label);
 
         void onError(String msg);
     }
@@ -39,13 +32,17 @@ public class Downloader {
         return prefix + "https://github.com/" + owner + "/" + repo + "/archive/refs/heads/" + branch + ".zip";
     }
 
-    private static JSONObject meta(Context ctx, Repo r) {
+    public static String rawUrl(String prefix, String owner, String repo, String branch, String path) {
+        return prefix + "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch + "/" + path;
+    }
+
+    private static JSONObject meta(Context ctx, LinkTarget t) {
         HttpURLConnection c = null;
         try {
-            c = Net.open("https://api.github.com/repos/" + r.owner + "/" + r.name, Net.proxy(ctx), 8000);
+            c = Net.open("https://api.github.com/repos/" + t.owner + "/" + t.repo, Net.proxy(ctx), 8000);
             c.setRequestProperty("Accept", "application/vnd.github+json");
-            String t = Net.token(ctx);
-            if (t.length() > 0) c.setRequestProperty("Authorization", "Bearer " + t);
+            String token = Net.token(ctx);
+            if (token.length() > 0) c.setRequestProperty("Authorization", "Bearer " + token);
             if (c.getResponseCode() == 200) {
                 return new JSONObject(Net.readAll(c.getInputStream()));
             }
@@ -56,11 +53,11 @@ public class Downloader {
         return null;
     }
 
-    /** API 不可用时，从仓库网页里抠出默认分支。 */
-    private static String htmlBranch(Context ctx, Repo r, String prefix) {
+    /** API 不可用时，从仓库网页里取默认分支。 */
+    private static String htmlBranch(Context ctx, LinkTarget t, String prefix) {
         HttpURLConnection c = null;
         try {
-            c = Net.open(prefix + "https://github.com/" + r.owner + "/" + r.name, Net.proxy(ctx), 12000);
+            c = Net.open(prefix + "https://github.com/" + t.owner + "/" + t.repo, Net.proxy(ctx), 12000);
             if (c.getResponseCode() != 200) return null;
             InputStream in = c.getInputStream();
             byte[] buf = new byte[32 * 1024];
@@ -84,121 +81,83 @@ public class Downloader {
         return null;
     }
 
-    private static class Out {
-        OutputStream stream;
-        String uri;
-        String filename;
-        File file;
-        Uri pendingUri;
-    }
-
-    private static Out openOut(Context ctx, String filename) {
-        if (Build.VERSION.SDK_INT >= 29) return openOutQ(ctx, filename);
-        return openOutLegacy(ctx, filename);
-    }
-
-    @TargetApi(29)
-    private static Out openOutQ(Context ctx, String filename) {
+    public static void run(Context ctx, LinkTarget t, String prefix, String treeUri, Cb cb) {
         try {
-            ContentValues cv = new ContentValues();
-            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-            cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
-            cv.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + "/" + DIR_NAME);
-            Uri uri = ctx.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-            if (uri == null) return null;
-            OutputStream os = ctx.getContentResolver().openOutputStream(uri);
-            if (os == null) return null;
-            Out out = new Out();
-            out.stream = os;
-            out.uri = uri.toString();
-            out.pendingUri = uri;
-            out.filename = filename;
-            return out;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static Out openOutLegacy(Context ctx, String filename) {
-        try {
-            File dir = new File(Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS), DIR_NAME);
-            if (!dir.exists() && !dir.mkdirs()) {
-                dir = new File(ctx.getExternalFilesDir(null), DIR_NAME);
-                dir.mkdirs();
+            if (t.kind == LinkTarget.ASSET) {
+                cb.onStage("下载 Release 资源…");
+                fetch(ctx, prefix + t.assetUrl, safeName(t.fileName), Util.mimeOf(t.fileName),
+                        false, treeUri, t.branch == null ? "release" : t.branch, cb);
+                return;
             }
-            String name = filename;
-            File f = new File(dir, name);
-            int i = 1;
-            while (f.exists()) {
-                name = filename.substring(0, filename.length() - 4) + "(" + i + ").zip";
-                f = new File(dir, name);
-                i++;
+
+            String defaultBranch = null;
+            JSONObject m = meta(ctx, t);
+            if (m != null) defaultBranch = m.optString("default_branch", null);
+            if (defaultBranch == null || defaultBranch.length() == 0) {
+                defaultBranch = htmlBranch(ctx, t, prefix);
             }
-            Out out = new Out();
-            out.stream = new FileOutputStream(f);
-            out.file = f;
-            out.uri = FileProviderLite.uriFor(f).toString();
-            out.filename = name;
-            return out;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
 
-    private static void cleanup(Context ctx, Out out) {
-        try {
-            if (out == null) return;
-            try {
-                if (out.stream != null) out.stream.close();
-            } catch (Exception ignored) {
-            }
-            if (out.pendingUri != null) ctx.getContentResolver().delete(out.pendingUri, null, null);
-            if (out.file != null) out.file.delete();
-        } catch (Exception ignored) {
-        }
-    }
+            Set<String> branches = new LinkedHashSet<String>();
+            if (t.branch != null && t.branch.length() > 0) branches.add(t.branch);
+            if (defaultBranch != null && defaultBranch.length() > 0) branches.add(defaultBranch);
+            branches.add("main");
+            branches.add("master");
 
-    public static void run(Context ctx, Repo r, String prefix, Cb cb) {
-        cb.onStage("读取仓库信息…");
-        JSONObject m = meta(ctx, r);
-        String defaultBranch = null;
-        if (m != null) {
-            defaultBranch = m.optString("default_branch", null);
-        }
-
-        Set<String> branches = new LinkedHashSet<String>();
-        if (r.branch != null && r.branch.length() > 0) branches.add(r.branch);
-        if (defaultBranch != null && defaultBranch.length() > 0) {
-            branches.add(defaultBranch);
-        } else {
-            String hb = htmlBranch(ctx, r, prefix);
-            if (hb != null && hb.length() > 0) branches.add(hb);
-        }
-        branches.add("main");
-        branches.add("master");
-
-        String lastErr = "未知错误";
-        for (String b : branches) {
-            String url = archiveUrl(prefix, r.owner, r.name, b);
-            cb.onStage("尝试分支 " + b + " …");
-            HttpURLConnection conn = null;
-            Out out = null;
-            try {
-                conn = Net.open(url, Net.proxy(ctx), 15000);
-                conn.setRequestProperty("Accept-Encoding", "identity");
-                int code = conn.getResponseCode();
-                if (code != 200) {
-                    lastErr = "HTTP " + code;
-                    conn.disconnect();
-                    continue;
+            String lastErr = "未知错误";
+            for (String b : branches) {
+                String url;
+                String filename;
+                boolean zipOnly;
+                if (t.kind == LinkTarget.REPO) {
+                    url = archiveUrl(prefix, t.owner, t.repo, b);
+                    filename = safeName(t.repo + "-" + b + ".zip");
+                    zipOnly = true;
+                } else {
+                    url = rawUrl(prefix, t.owner, t.repo, b, t.path);
+                    filename = safeName(t.fileName);
+                    zipOnly = false;
                 }
-                long total = conn.getContentLength();
-                InputStream in = conn.getInputStream();
+                cb.onStage(t.kind == LinkTarget.REPO ? ("尝试分支 " + b + " …") : ("读取文件 · " + b));
+                try {
+                    fetch(ctx, url, filename, Util.mimeOf(filename), zipOnly, treeUri, b, cb);
+                    return;
+                } catch (Exception e) {
+                    lastErr = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                }
+            }
+            cb.onError(lastErr);
+        } catch (Exception e) {
+            cb.onError(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
 
-                byte[] head = new byte[4];
-                int got = 0;
+    private static void fetch(Context ctx, String url, String filename, String mime, boolean zipOnly,
+                              String treeUri, String label, Cb cb) throws Exception {
+        HttpURLConnection conn = null;
+        Uri doc = null;
+        OutputStream os = null;
+        boolean ok = false;
+        try {
+            conn = Net.open(url, Net.proxy(ctx), 15000);
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IOException("HTTP " + code);
+
+            String ct = conn.getContentType();
+            String lower = ct == null ? "" : ct.toLowerCase();
+            String fname = filename.toLowerCase();
+            boolean isHtml = fname.endsWith(".html") || fname.endsWith(".htm");
+            if (!zipOnly && lower.startsWith("text/html") && !isHtml) {
+                throw new IOException("镜像返回的是网页，不是文件");
+            }
+            if (zipOnly && lower.startsWith("text/html")) {
+                throw new IOException("镜像返回的是网页，不是 zip");
+            }
+
+            InputStream in = conn.getInputStream();
+            byte[] head = new byte[4];
+            int got = 0;
+            if (zipOnly) {
                 while (got < 4) {
                     int n = in.read(head, got, 4 - got);
                     if (n <= 0) break;
@@ -206,49 +165,72 @@ public class Downloader {
                 }
                 if (got < 4 || head[0] != 'P' || head[1] != 'K') {
                     in.close();
-                    conn.disconnect();
-                    lastErr = "镜像返回的内容不是 zip";
-                    continue;
+                    throw new IOException("镜像返回的内容不是 zip");
                 }
+            }
 
-                String filename = r.name + "-" + b + ".zip";
-                out = openOut(ctx, filename);
-                if (out == null) {
-                    in.close();
-                    conn.disconnect();
-                    cb.onError("无法写入文件，请检查存储权限");
-                    return;
-                }
+            long total = conn.getContentLength();
+            doc = createDoc(ctx, treeUri, filename, mime);
+            if (doc == null) throw new IOException("无法在所选文件夹创建文件，请重新选择下载位置");
+            os = ctx.getContentResolver().openOutputStream(doc, "w");
+            if (os == null) throw new IOException("无法写入所选文件夹，请重新选择下载位置");
 
-                OutputStream os = out.stream;
+            long done = 0;
+            if (got > 0) {
                 os.write(head, 0, got);
-                long done = got;
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                long lastPost = 0;
-                while ((n = in.read(buf)) > 0) {
-                    os.write(buf, 0, n);
-                    done += n;
-                    long now = System.currentTimeMillis();
-                    if (now - lastPost > 120) {
-                        lastPost = now;
-                        cb.onProgress(done, total);
+                done += got;
+            }
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            long last = 0;
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+                done += n;
+                long now = System.currentTimeMillis();
+                if (now - last > 120) {
+                    last = now;
+                    cb.onProgress(done, total);
+                }
+            }
+            os.flush();
+            os.close();
+            os = null;
+            in.close();
+            ok = true;
+            cb.onProgress(done, total > 0 ? total : done);
+            cb.onDone(doc.toString(), filename, done, label);
+        } finally {
+            if (conn != null) conn.disconnect();
+            if (!ok) {
+                try {
+                    if (os != null) os.close();
+                } catch (Exception ignored) {
+                }
+                if (doc != null) {
+                    try {
+                        DocumentsContract.deleteDocument(ctx.getContentResolver(), doc);
+                    } catch (Exception ignored) {
                     }
                 }
-                os.flush();
-                os.close();
-                out.stream = null;
-                in.close();
-                conn.disconnect();
-                cb.onProgress(done, total > 0 ? total : done);
-                cb.onDone(out.uri, out.filename, done, b);
-                return;
-            } catch (Exception e) {
-                lastErr = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                if (conn != null) conn.disconnect();
-                cleanup(ctx, out);
             }
         }
-        cb.onError(lastErr);
+    }
+
+    private static Uri createDoc(Context ctx, String treeUriStr, String filename, String mime) {
+        try {
+            Uri tree = Uri.parse(treeUriStr);
+            String docId = DocumentsContract.getTreeDocumentId(tree);
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+            return DocumentsContract.createDocument(ctx.getContentResolver(), parent, mime, filename);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String safeName(String name) {
+        if (name == null || name.length() == 0) return "download.bin";
+        String n = name.replace('/', '_').replace('\\', '_').replace(':', '_').replace("\n", "");
+        while (n.startsWith(".") && n.length() > 1) n = n.substring(1);
+        return n;
     }
 }

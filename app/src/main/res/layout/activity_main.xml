@@ -2,11 +2,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/tBg"
     android:orientation="vertical"
     android:fitsSystemWindows="true">
 
-    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -26,16 +25,16 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="RepoFetch"
-                android:textColor="@color/text"
-                android:textSize="22sp"
+                android:text="@string/app_name"
+                android:textColor="?attr/tText"
+                android:textSize="21sp"
                 android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="GitHub 仓库链接 → 一键下载"
-                android:textColor="@color/sub"
+                android:text="GitHub 链接 → 原样下载"
+                android:textColor="?attr/tSub"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -46,11 +45,11 @@
             android:layout_height="44dp"
             android:padding="10dp"
             android:src="@drawable/ic_settings"
+            android:tint="?attr/tSub"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/settings" />
     </LinearLayout>
 
-    <!-- Input card -->
     <LinearLayout
         style="@style/Card"
         android:layout_marginStart="14dp"
@@ -62,7 +61,7 @@
             style="@style/Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="仓库链接" />
+            android:text="仓库 / 文件链接" />
 
         <EditText
             android:id="@+id/et_url"
@@ -75,8 +74,17 @@
             android:inputType="textUri"
             android:maxLines="3"
             android:textSize="14sp"
-            android:textColor="@color/text"
+            android:textColor="?attr/tText"
+            android:textColorHint="?attr/tSub"
             android:importantForAutofill="no" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="支持仓库链接、单文件链接（/blob/…）、Release 资源链接"
+            android:textColor="?attr/tSub"
+            android:textSize="11sp"
+            android:layout_marginTop="6dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -103,18 +111,34 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Mirror card -->
     <LinearLayout
         style="@style/Card"
         android:layout_marginStart="14dp"
         android:layout_marginEnd="14dp"
         android:padding="14dp">
 
-        <TextView
-            style="@style/Label"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="下载镜像源" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                style="@style/Label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="下载镜像源" />
+
+            <TextView
+                android:id="@+id/tv_dir_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="下载位置：未选择"
+                android:textColor="?attr/tSub"
+                android:textSize="11sp"
+                android:padding="4dp" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -147,13 +171,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text=""
-            android:textColor="@color/sub"
+            android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:layout_marginTop="6dp"
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Status card -->
     <LinearLayout
         android:id="@+id/card_status"
         style="@style/Card"
@@ -166,7 +189,7 @@
             android:id="@+id/tv_repo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/text"
+            android:textColor="?attr/tText"
             android:textSize="14sp"
             android:textStyle="bold"
             android:maxLines="2"
@@ -180,8 +203,8 @@
             android:layout_marginTop="10dp"
             android:max="100"
             android:progress="0"
-            android:progressTint="@color/accent"
-            android:progressBackgroundTint="@color/card2" />
+            android:progressTint="?attr/tAccent"
+            android:progressBackgroundTint="?attr/tCard2" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -194,7 +217,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textColor="@color/sub"
+                android:textColor="?attr/tSub"
                 android:textSize="12sp"
                 android:text="准备中…" />
 
@@ -202,12 +225,11 @@
                 android:id="@+id/tv_speed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/accent"
+                android:textColor="?attr/tAccent"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- History header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -223,7 +245,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="下载记录"
-            android:textColor="@color/text"
+            android:textColor="?attr/tText"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -231,8 +253,8 @@
             android:id="@+id/tv_dir"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="保存位置"
-            android:textColor="@color/accent"
+            android:text="更改位置"
+            android:textColor="?attr/tAccent"
             android:textSize="12sp"
             android:padding="4dp" />
     </LinearLayout>
@@ -254,8 +276,8 @@
         android:id="@+id/tv_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="还没有下载记录。粘贴或分享一个 GitHub 链接开始。"
-        android:textColor="@color/sub"
+        android:text="还没有下载记录"
+        android:textColor="?attr/tSub"
         android:textSize="12sp"
         android:gravity="center"
         android:padding="24dp"

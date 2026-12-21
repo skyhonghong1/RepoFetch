@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="tBg" format="color" />
+    <attr name="tCard" format="color" />
+    <attr name="tCard2" format="color" />
+    <attr name="tStroke" format="color" />
+    <attr name="tText" format="color" />
+    <attr name="tSub" format="color" />
+    <attr name="tAccent" format="color" />
+    <attr name="tAccentInk" format="color" />
+    <attr name="tDanger" format="color" />
+</resources>

@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/tBg"
     android:fitsSystemWindows="true"
     android:scrollbars="none">
 
@@ -27,8 +27,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="设置"
-                android:textColor="@color/text"
-                android:textSize="22sp"
+                android:textColor="?attr/tText"
+                android:textSize="21sp"
                 android:fontFamily="sans-serif-medium" />
 
             <TextView
@@ -36,12 +36,95 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="完成"
-                android:textColor="@color/accent"
+                android:textColor="?attr/tAccent"
                 android:textSize="15sp"
                 android:padding="8dp" />
         </LinearLayout>
 
-        <!-- Mirrors -->
+        <!-- 主题 -->
+        <LinearLayout
+            style="@style/Card"
+            android:padding="14dp">
+
+            <TextView
+                style="@style/Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="主题" />
+
+            <RadioGroup
+                android:id="@+id/rg_theme"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp">
+
+                <RadioButton
+                    android:id="@+id/rb_theme_system"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="跟随系统"
+                    android:textColor="?attr/tText"
+                    android:textSize="14sp"
+                    android:buttonTint="?attr/tAccent" />
+
+                <RadioButton
+                    android:id="@+id/rb_theme_dark"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="深色"
+                    android:textColor="?attr/tText"
+                    android:textSize="14sp"
+                    android:buttonTint="?attr/tAccent" />
+
+                <RadioButton
+                    android:id="@+id/rb_theme_light"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="浅色"
+                    android:textColor="?attr/tText"
+                    android:textSize="14sp"
+                    android:buttonTint="?attr/tAccent" />
+            </RadioGroup>
+        </LinearLayout>
+
+        <!-- 下载位置 -->
+        <LinearLayout
+            style="@style/Card"
+            android:padding="14dp">
+
+            <TextView
+                style="@style/Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="下载位置" />
+
+            <TextView
+                android:id="@+id/tv_download_dir"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="未选择"
+                android:textColor="?attr/tText"
+                android:textSize="13sp"
+                android:layout_marginTop="8dp" />
+
+            <Button
+                android:id="@+id/btn_pick_dir"
+                style="@style/BtnGhost"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:text="选择下载位置" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="没有默认目录，需要你手动选择一个文件夹，之后一直使用它。Android 11 起系统不允许直接选 Download 或存储根目录，可以先新建一个文件夹再选。"
+                android:textColor="?attr/tSub"
+                android:textSize="11sp"
+                android:layout_marginTop="8dp" />
+        </LinearLayout>
+
+        <!-- 镜像源 -->
         <LinearLayout
             style="@style/Card"
             android:padding="14dp">
@@ -71,13 +154,12 @@
                 android:id="@+id/tv_test_result"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/sub"
+                android:textColor="?attr/tSub"
                 android:textSize="11sp"
-                android:layout_marginTop="6dp"
-                android:text="" />
+                android:layout_marginTop="6dp" />
         </LinearLayout>
 
-        <!-- Add mirror -->
+        <!-- 添加镜像 -->
         <LinearLayout
             style="@style/Card"
             android:padding="14dp">
@@ -98,7 +180,8 @@
                 android:hint="名称，如 我的加速"
                 android:inputType="text"
                 android:textSize="13sp"
-                android:textColor="@color/text"
+                android:textColor="?attr/tText"
+                android:textColorHint="?attr/tSub"
                 android:importantForAutofill="no" />
 
             <EditText
@@ -111,7 +194,8 @@
                 android:hint="前缀，如 https://ghproxy.net/"
                 android:inputType="textUri"
                 android:textSize="13sp"
-                android:textColor="@color/text"
+                android:textColor="?attr/tText"
+                android:textColorHint="?attr/tSub"
                 android:importantForAutofill="no" />
 
             <Button
@@ -125,13 +209,13 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="前缀规则：镜像地址 + 原始 GitHub 链接。留空的前缀表示直连。"
-                android:textColor="@color/sub"
+                android:text="前缀规则：镜像地址 + 原始 GitHub 链接。前缀留空表示直连。"
+                android:textColor="?attr/tSub"
                 android:textSize="11sp"
                 android:layout_marginTop="8dp" />
         </LinearLayout>
 
-        <!-- Proxy -->
+        <!-- 代理 -->
         <LinearLayout
             style="@style/Card"
             android:padding="14dp">
@@ -148,9 +232,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="启用 HTTP 代理"
-                android:textColor="@color/text"
+                android:textColor="?attr/tText"
                 android:textSize="14sp"
-                android:buttonTint="@color/accent" />
+                android:buttonTint="?attr/tAccent" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -168,7 +252,8 @@
                     android:hint="127.0.0.1"
                     android:inputType="text"
                     android:textSize="13sp"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/tText"
+                    android:textColorHint="?attr/tSub"
                     android:importantForAutofill="no" />
 
                 <EditText
@@ -182,7 +267,8 @@
                     android:hint="7890"
                     android:inputType="number"
                     android:textSize="13sp"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/tText"
+                    android:textColorHint="?attr/tSub"
                     android:importantForAutofill="no" />
             </LinearLayout>
 
@@ -198,7 +284,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="代理仅作用于本应用的下载与测速请求。"
-                android:textColor="@color/sub"
+                android:textColor="?attr/tSub"
                 android:textSize="11sp"
                 android:layout_marginTop="8dp" />
         </LinearLayout>
@@ -224,7 +310,8 @@
                 android:hint="ghp_... 用于读取仓库信息，避免 API 限流"
                 android:inputType="textPassword"
                 android:textSize="13sp"
-                android:textColor="@color/text"
+                android:textColor="?attr/tText"
+                android:textColorHint="?attr/tSub"
                 android:importantForAutofill="no" />
 
             <Button
@@ -240,8 +327,8 @@
             android:id="@+id/tv_about"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="RepoFetch 1.0 · 仅支持 Android"
-            android:textColor="@color/sub"
+            android:text="安卓GitHub下载 1.1 · 仅支持 Android"
+            android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:gravity="center"
             android:paddingTop="8dp" />

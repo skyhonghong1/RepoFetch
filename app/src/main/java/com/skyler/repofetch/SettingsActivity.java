@@ -4,19 +4,19 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,36 +27,53 @@ import java.util.concurrent.Executors;
 
 public class SettingsActivity extends Activity {
 
+    private static final int REQ_DIR = 201;
+
     private LinearLayout llMirrors;
-    private TextView tvTestResult;
+    private TextView tvTestResult, tvDownloadDir;
     private EditText etName, etPrefix, etHost, etPort, etToken;
     private CheckBox cbProxy;
+    private RadioGroup rgTheme;
+    private RadioButton rbSystem, rbDark, rbLight;
 
     private final List<MirrorStore.Mirror> mirrors = new ArrayList<MirrorStore.Mirror>();
     private final List<View> rows = new ArrayList<View>();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private boolean testing;
+    private boolean themeReady;
 
     private static final String PROBE = "https://raw.githubusercontent.com/github/gitignore/main/README.md";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.apply(this);
         setContentView(R.layout.activity_settings);
 
         llMirrors = findViewById(R.id.ll_mirrors);
         tvTestResult = findViewById(R.id.tv_test_result);
+        tvDownloadDir = findViewById(R.id.tv_download_dir);
         etName = findViewById(R.id.et_name);
         etPrefix = findViewById(R.id.et_prefix);
         etHost = findViewById(R.id.et_host);
         etPort = findViewById(R.id.et_port);
         etToken = findViewById(R.id.et_token);
         cbProxy = findViewById(R.id.cb_proxy);
+        rgTheme = findViewById(R.id.rg_theme);
+        rbSystem = findViewById(R.id.rb_theme_system);
+        rbDark = findViewById(R.id.rb_theme_dark);
+        rbLight = findViewById(R.id.rb_theme_light);
 
         findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 finish();
+            }
+        });
+
+        findViewById(R.id.btn_pick_dir).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pickDir();
             }
         });
 
@@ -91,12 +108,35 @@ public class SettingsActivity extends Activity {
             }
         });
 
+        String theme = Prefs.theme(this);
+        themeReady = false;
+        rgTheme.check(Prefs.THEME_DARK.equals(theme) ? R.id.rb_theme_dark
+                : (Prefs.THEME_LIGHT.equals(theme) ? R.id.rb_theme_light : R.id.rb_theme_system));
+        themeReady = true;
+        rgTheme.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                if (!themeReady) return;
+                String mode = checkedId == R.id.rb_theme_dark ? Prefs.THEME_DARK
+                        : (checkedId == R.id.rb_theme_light ? Prefs.THEME_LIGHT : Prefs.THEME_SYSTEM);
+                Prefs.setTheme(SettingsActivity.this, mode);
+                restartApp();
+            }
+        });
+
         loadPrefs();
         reloadMirrors();
+        updateDirLabel();
     }
 
     private SharedPreferences cfg() {
         return getSharedPreferences("cfg", Context.MODE_PRIVATE);
+    }
+
+    private void restartApp() {
+        Intent i = new Intent(this, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(i);
+        finish();
     }
 
     private void loadPrefs() {
@@ -104,6 +144,42 @@ public class SettingsActivity extends Activity {
         etHost.setText(cfg().getString("proxy_host", "127.0.0.1"));
         etPort.setText(cfg().getString("proxy_port", "7890"));
         etToken.setText(cfg().getString("token", ""));
+    }
+
+    private void updateDirLabel() {
+        tvDownloadDir.setText(Prefs.hasDir(this)
+                ? ("当前：" + (Prefs.dirName(this).length() == 0 ? "已选文件夹" : Prefs.dirName(this)))
+                : "未选择");
+    }
+
+    private void pickDir() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            startActivityForResult(i, REQ_DIR);
+        } catch (Exception e) {
+            toast("系统里没有可用的文件选择器");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_DIR) return;
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Exception ignored) {
+            }
+            Prefs.setDir(this, uri.toString(), Util.dirName(uri));
+            updateDirLabel();
+            toast("下载位置已保存");
+        }
     }
 
     private void saveProxy() {
@@ -225,7 +301,7 @@ public class SettingsActivity extends Activity {
                     final int index = i;
                     ui.post(new Runnable() {
                         public void run() {
-                            setRowStatus(index, "测速中…", 0xFF8B95A5);
+                            setRowStatus(index, snapshot, "测速中…", Util.color(SettingsActivity.this, R.attr.tSub));
                         }
                     });
                     final long ms = Net.latency(SettingsActivity.this, m.prefix + PROBE);
@@ -236,10 +312,11 @@ public class SettingsActivity extends Activity {
                     ui.post(new Runnable() {
                         public void run() {
                             if (ms < 0) {
-                                setRowStatus(index, "连接失败", 0xFFFF5C5C);
+                                setRowStatus(index, snapshot, "连接失败",
+                                        Util.color(SettingsActivity.this, R.attr.tDanger));
                             } else {
-                                int color = ms < 800 ? 0xFF3DDC84 : (ms < 2000 ? 0xFFFFC44D : 0xFFFF8A65);
-                                setRowStatus(index, ms + " ms", color);
+                                int color = ms < 800 ? 0xFF2BB86D : (ms < 2000 ? 0xFFE0913A : 0xFFD9694A);
+                                setRowStatus(index, snapshot, ms + " ms", color);
                             }
                         }
                     });
@@ -257,13 +334,12 @@ public class SettingsActivity extends Activity {
         });
     }
 
-    private void setRowStatus(int index, String text, int color) {
+    private void setRowStatus(int index, List<MirrorStore.Mirror> snapshot, String text, int color) {
         if (index < 0 || index >= rows.size()) return;
         View row = rows.get(index);
         TextView prefix = row.findViewById(R.id.tv_prefix);
-        String raw = mirrors.get(index).prefix;
-        String base = raw.length() == 0 ? "直连" : raw;
-        prefix.setText(base + "  ·  " + text);
+        String raw = snapshot.get(index).prefix;
+        prefix.setText((raw.length() == 0 ? "直连" : raw) + "  ·  " + text);
         prefix.setTextColor(color);
     }
 

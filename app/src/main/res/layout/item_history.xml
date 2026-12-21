@@ -11,7 +11,7 @@
         android:id="@+id/tv_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/text"
+        android:textColor="?attr/tText"
         android:textSize="14sp"
         android:textStyle="bold"
         android:maxLines="1"
@@ -21,7 +21,41 @@
         android:id="@+id/tv_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/sub"
+        android:textColor="?attr/tSub"
         android:textSize="11sp"
         android:layout_marginTop="4dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="10dp">
+
+        <Button
+            android:id="@+id/btn_open_file"
+            style="@style/BtnMini"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="打开文件" />
+
+        <Button
+            android:id="@+id/btn_open_dir"
+            style="@style/BtnMini"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="打开文件夹" />
+
+        <Button
+            android:id="@+id/btn_delete"
+            style="@style/BtnMini"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="0.8"
+            android:text="删除"
+            android:textColor="?attr/tDanger" />
+    </LinearLayout>
 </LinearLayout>

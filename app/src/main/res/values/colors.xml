@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0E1116</color>
-    <color name="card">#171B22</color>
-    <color name="card2">#1F242D</color>
-    <color name="stroke">#262C36</color>
-    <color name="text">#E9EDF3</color>
-    <color name="sub">#8B95A5</color>
-    <color name="accent">#3DDC84</color>
-    <color name="accent_dark">#12261B</color>
-    <color name="danger">#FF5C5C</color>
-    <color name="white">#FFFFFFFF</color>
-    <color name="black">#FF000000</color>
+    <!-- 深色 -->
+    <color name="darkBg">#0E1116</color>
+    <color name="darkCard">#171B22</color>
+    <color name="darkCard2">#1F242D</color>
+    <color name="darkStroke">#262C36</color>
+    <color name="darkText">#E9EDF3</color>
+    <color name="darkSub">#8B95A5</color>
+    <color name="darkAccent">#3DDC84</color>
+    <color name="darkAccentInk">#08130D</color>
+    <color name="darkDanger">#FF5C5C</color>
+
+    <!-- 浅色 -->
+    <color name="lightBg">#F4F6F9</color>
+    <color name="lightCard">#FFFFFF</color>
+    <color name="lightCard2">#F1F3F7</color>
+    <color name="lightStroke">#E2E6ED</color>
+    <color name="lightText">#111620</color>
+    <color name="lightSub">#6C7686</color>
+    <color name="lightAccent">#12A85C</color>
+    <color name="lightAccentInk">#FFFFFF</color>
+    <color name="lightDanger">#D63127</color>
 </resources>

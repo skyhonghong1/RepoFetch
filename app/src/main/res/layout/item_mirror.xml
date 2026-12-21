@@ -15,7 +15,7 @@
         android:id="@+id/rb"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:buttonTint="@color/accent" />
+        android:buttonTint="?attr/tAccent" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -27,7 +27,7 @@
             android:id="@+id/tv_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/text"
+            android:textColor="?attr/tText"
             android:textSize="13sp"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -36,7 +36,7 @@
             android:id="@+id/tv_prefix"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/sub"
+            android:textColor="?attr/tSub"
             android:textSize="10sp"
             android:maxLines="1"
             android:ellipsize="middle" />
@@ -47,7 +47,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="删除"
-        android:textColor="@color/danger"
+        android:textColor="?attr/tDanger"
         android:textSize="12sp"
         android:padding="8dp" />
 </LinearLayout>

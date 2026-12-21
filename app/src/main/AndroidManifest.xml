@@ -15,7 +15,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/AppTheme"
+        android:theme="@style/AppTheme.Dark"
         android:usesCleartextTraffic="true">
 
         <activity
@@ -40,12 +40,6 @@
                 <data android:scheme="https" android:host="www.github.com" />
             </intent-filter>
         </activity>
-
-        <provider
-            android:name=".FileProviderLite"
-            android:authorities="com.skyler.repofetch.files"
-            android:exported="false"
-            android:grantUriPermissions="true" />
 
         <activity
             android:name=".SettingsActivity"

@@ -1,15 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:colorPrimary">@color/bg</item>
-        <item name="android:colorPrimaryDark">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:textColorPrimary">@color/text</item>
-        <item name="android:textColorSecondary">@color/sub</item>
-        <item name="android:textColorHint">@color/sub</item>
+
+    <style name="AppTheme.Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="tBg">@color/darkBg</item>
+        <item name="tCard">@color/darkCard</item>
+        <item name="tCard2">@color/darkCard2</item>
+        <item name="tStroke">@color/darkStroke</item>
+        <item name="tText">@color/darkText</item>
+        <item name="tSub">@color/darkSub</item>
+        <item name="tAccent">@color/darkAccent</item>
+        <item name="tAccentInk">@color/darkAccentInk</item>
+        <item name="tDanger">@color/darkDanger</item>
+        <item name="android:windowBackground">@color/darkBg</item>
+        <item name="android:colorAccent">@color/darkAccent</item>
+        <item name="android:colorPrimary">@color/darkBg</item>
+        <item name="android:colorPrimaryDark">@color/darkBg</item>
+        <item name="android:colorBackground">@color/darkBg</item>
+        <item name="android:statusBarColor">@color/darkBg</item>
+        <item name="android:navigationBarColor">@color/darkBg</item>
+        <item name="android:textColorPrimary">@color/darkText</item>
+        <item name="android:textColorSecondary">@color/darkSub</item>
+        <item name="android:textColorHint">@color/darkSub</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppTheme.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="tBg">@color/lightBg</item>
+        <item name="tCard">@color/lightCard</item>
+        <item name="tCard2">@color/lightCard2</item>
+        <item name="tStroke">@color/lightStroke</item>
+        <item name="tText">@color/lightText</item>
+        <item name="tSub">@color/lightSub</item>
+        <item name="tAccent">@color/lightAccent</item>
+        <item name="tAccentInk">@color/lightAccentInk</item>
+        <item name="tDanger">@color/lightDanger</item>
+        <item name="android:windowBackground">@color/lightBg</item>
+        <item name="android:colorAccent">@color/lightAccent</item>
+        <item name="android:colorPrimary">@color/lightBg</item>
+        <item name="android:colorPrimaryDark">@color/lightBg</item>
+        <item name="android:colorBackground">@color/lightBg</item>
+        <item name="android:statusBarColor">@color/lightBg</item>
+        <item name="android:navigationBarColor">@color/lightBg</item>
+        <item name="android:textColorPrimary">@color/lightText</item>
+        <item name="android:textColorSecondary">@color/lightSub</item>
+        <item name="android:textColorHint">@color/lightSub</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <style name="Card">
@@ -20,14 +55,14 @@
     </style>
 
     <style name="Label">
-        <item name="android:textColor">@color/sub</item>
+        <item name="android:textColor">?attr/tSub</item>
         <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.06</item>
+        <item name="android:letterSpacing">0.05</item>
     </style>
 
     <style name="BtnPrimary">
         <item name="android:background">@drawable/bg_btn</item>
-        <item name="android:textColor">#08130D</item>
+        <item name="android:textColor">?attr/tAccentInk</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:minHeight">46dp</item>
@@ -36,9 +71,20 @@
 
     <style name="BtnGhost">
         <item name="android:background">@drawable/bg_btn_ghost</item>
-        <item name="android:textColor">@color/text</item>
+        <item name="android:textColor">?attr/tText</item>
         <item name="android:textSize">14sp</item>
         <item name="android:minHeight">46dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="BtnMini">
+        <item name="android:background">@drawable/bg_btn_ghost</item>
+        <item name="android:textColor">?attr/tText</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>
