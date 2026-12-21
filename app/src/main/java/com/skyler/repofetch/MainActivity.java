@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
     private DownloadManager dm;
     private boolean spinnerReady;
     private boolean appliedDark;
+    private boolean installing;
+    private int quickTestSeq;
     private LinkTarget pendingTarget;
 
     private final Map<String, TaskRow> taskRows = new HashMap<String, TaskRow>();
@@ -84,6 +86,7 @@ public class MainActivity extends Activity {
 
     private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
         public void onReceive(Context context, Intent intent) {
+            installing = false;
             int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS,
                     PackageInstaller.STATUS_FAILURE);
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -198,6 +201,7 @@ public class MainActivity extends Activity {
         spMirror.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (!spinnerReady || position < 0 || position >= mirrors.size()) return;
+                quickTestSeq++;
                 MirrorStore.setSelected(MainActivity.this, mirrors.get(position).prefix);
                 updateMirrorHint(mirrors.get(position));
             }
@@ -223,6 +227,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        installing = false;
         if (ThemeUtil.isDark(this) != appliedDark) {
             recreate();
             return;
@@ -394,6 +399,7 @@ public class MainActivity extends Activity {
     private void quickTest() {
         final MirrorStore.Mirror m = MirrorStore.findSelected(this);
         final Context appCtx = getApplicationContext();
+        final int seq = ++quickTestSeq;
         tvMirrorHint.setVisibility(View.VISIBLE);
         tvMirrorHint.setText("测速中…");
         testPool.execute(new Runnable() {
@@ -401,7 +407,7 @@ public class MainActivity extends Activity {
                 final long ms = Net.latencyForMirror(appCtx, m);
                 ui.post(new Runnable() {
                     public void run() {
-                        if (isFinishing() || isDestroyed()) return;
+                        if (isFinishing() || isDestroyed() || seq != quickTestSeq) return;
                         String nm = m.name.length() > 0 ? m.name : m.label();
                         tvMirrorHint.setText(ms < 0 ? ("当前镜像不可用：" + nm)
                                 : ("当前镜像 " + ms + " ms · " + nm));
@@ -461,7 +467,8 @@ public class MainActivity extends Activity {
     private void toastReject(String text) {
         if (LinkTarget.isReleasePageLink(text)) {
             toast("这是 Release 页面链接，请复制具体文件的下载直链（…/releases/download/…）");
-        } else if (text != null && (text.toLowerCase().contains("github.com") || text.toLowerCase().contains("githubusercontent.com"))) {
+        } else if (text != null && (text.toLowerCase(Locale.US).contains("github.com")
+                || text.toLowerCase(Locale.US).contains("githubusercontent.com"))) {
             toast("只支持 GitHub Release 资源直链，仓库/源码/单文件链接不支持");
         } else {
             toast("没识别到 GitHub Release 资源链接");
@@ -700,22 +707,28 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (installing) {
+            toast("正在打开安装界面…");
+            return;
+        }
+        installing = true;
         toast("正在打开安装界面…");
         installApk(uri);
     }
 
     private void installApk(final Uri uri) {
+        final Context appCtx = getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
                 PackageInstaller.Session session = null;
                 InputStream in = null;
                 OutputStream out = null;
                 try {
-                    PackageInstaller installer = getPackageManager().getPackageInstaller();
+                    PackageInstaller installer = appCtx.getPackageManager().getPackageInstaller();
                     PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                             PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                     session = installer.openSession(installer.createSession(params));
-                    in = getContentResolver().openInputStream(uri);
+                    in = appCtx.getContentResolver().openInputStream(uri);
                     if (in == null) throw new Exception("无法读取安装包");
                     out = session.openWrite("base.apk", 0, -1);
                     byte[] buf = new byte[65536];
@@ -731,10 +744,10 @@ public class MainActivity extends Activity {
                     out = null;
                     in.close();
                     in = null;
-                    Intent result = new Intent(ACTION_INSTALL_RESULT).setPackage(getPackageName());
+                    Intent result = new Intent(ACTION_INSTALL_RESULT).setPackage(appCtx.getPackageName());
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                     if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-                    PendingIntent pending = PendingIntent.getBroadcast(MainActivity.this, 0,
+                    PendingIntent pending = PendingIntent.getBroadcast(appCtx, 0,
                             result, flags);
                     session.commit(pending.getIntentSender());
                 } catch (final Exception e) {
@@ -743,6 +756,7 @@ public class MainActivity extends Activity {
                     if (session != null) try { session.abandon(); } catch (Exception ignored) {}
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            installing = false;
                             String msg = e.getMessage();
                             toast("无法打开安装界面" + (msg == null || msg.length() == 0 ? "" : "：" + msg));
                         }
@@ -788,7 +802,8 @@ public class MainActivity extends Activity {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                     | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
             if (Build.VERSION.SDK_INT >= 26) {
                 pick.putExtra("android.provider.extra.INITIAL_URI", doc);
             }

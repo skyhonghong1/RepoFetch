@@ -45,17 +45,24 @@ public class Net {
         c.setConnectTimeout(timeoutMs);
         c.setReadTimeout(timeoutMs);
         c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "RepoFetch/1.5.3 (Android)");
+        c.setRequestProperty("User-Agent", "RepoFetch/1.5.4 (Android)");
         c.setRequestProperty("Accept", "*/*");
         return c;
     }
 
     public static String readAll(InputStream in) throws Exception {
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-        return new String(bos.toByteArray(), "UTF-8");
+        try {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            return new String(bos.toByteArray(), "UTF-8");
+        } finally {
+            try {
+                in.close();
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /** 测速：返回毫秒，失败返回 -1。 */

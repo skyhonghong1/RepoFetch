@@ -294,10 +294,10 @@ public class RepoSearchActivity extends Activity {
                     boolean truncated = false;
                     for (int p = 1; p <= MAX_SCOPE_PAGES; p++) {
                         if (seq != reqSeq) return;
-                        List<GitHubApi.Repo> batch = targetScope == SCOPE_STARRED
+                        GitHubApi.RepoPage page = targetScope == SCOPE_STARRED
                                 ? GitHubApi.listStarred(appCtx, login, p)
                                 : GitHubApi.listOwned(appCtx, login, p);
-                        if (batch != null) all.addAll(batch);
+                        if (page != null) all.addAll(page.repos);
                         final int count = all.size();
                         if (seq == reqSeq) {
                             ui.post(new Runnable() {
@@ -308,7 +308,7 @@ public class RepoSearchActivity extends Activity {
                                 }
                             });
                         }
-                        if (batch == null || batch.size() < 100) break;
+                        if (page == null || page.rawCount < 100) break;
                         if (p == MAX_SCOPE_PAGES) truncated = true;
                     }
                     final boolean ftrunc = truncated;
@@ -491,7 +491,7 @@ public class RepoSearchActivity extends Activity {
                             } else {
                                 setStatus("搜索结果：共 " + repoTotal + " 个公开仓库（已加载 " + repoLoaded + " 个）",
                                         Util.color(RepoSearchActivity.this, R.attr.tSub), false);
-                                btnMore.setVisibility(sr.repos.size() == 30 ? View.VISIBLE : View.GONE);
+                                btnMore.setVisibility(sr.rawCount == 30 ? View.VISIBLE : View.GONE);
                             }
                         }
                     });

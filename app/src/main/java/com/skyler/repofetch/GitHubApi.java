@@ -24,7 +24,7 @@ import java.util.Locale;
 public class GitHubApi {
 
     private static final String BASE = "https://api.github.com";
-    private static final String UA = "RepoFetch/1.5.3 (Android)";
+    private static final String UA = "RepoFetch/1.5.4 (Android)";
 
     public static class ApiException extends Exception {
         public int code;
@@ -76,6 +76,12 @@ public class GitHubApi {
 
     public static class SearchResult {
         public int totalCount;
+        public int rawCount;
+        public List<Repo> repos = new ArrayList<Repo>();
+    }
+
+    public static class RepoPage {
+        public int rawCount;
         public List<Repo> repos = new ArrayList<Repo>();
     }
 
@@ -207,37 +213,39 @@ public class GitHubApi {
     }
 
     /** 我 Star 过的仓库（只保留公开仓库；需要登录名，由 /user 验证时获得）。 */
-    public static List<Repo> listStarred(Context ctx, String login, int page) throws ApiException {
+    public static RepoPage listStarred(Context ctx, String login, int page) throws ApiException {
         String url = BASE + "/users/" + Uri.encode(login) + "/starred?per_page=100&page=" + page
                 + "&sort=created&direction=desc";
         Object v = getJson(url, ctx, false);
         if (!(v instanceof JSONArray)) throw new ApiException(0, "GitHub 返回的数据格式不对");
         JSONArray arr = (JSONArray) v;
-        List<Repo> list = new ArrayList<Repo>();
+        RepoPage result = new RepoPage();
+        result.rawCount = arr.length();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             if (o.optBoolean("private", false)) continue; // 双保险：私有仓库不显示
-            list.add(parseRepo(o));
+            result.repos.add(parseRepo(o));
         }
-        return list;
+        return result;
     }
 
     /** 我创建的仓库（/users/{login}/repos 只返回公开仓库，私有仓库拿不到也不显示）。 */
-    public static List<Repo> listOwned(Context ctx, String login, int page) throws ApiException {
+    public static RepoPage listOwned(Context ctx, String login, int page) throws ApiException {
         String url = BASE + "/users/" + Uri.encode(login) + "/repos?per_page=100&page=" + page
                 + "&type=owner&sort=updated&direction=desc";
         Object v = getJson(url, ctx, false);
         if (!(v instanceof JSONArray)) throw new ApiException(0, "GitHub 返回的数据格式不对");
         JSONArray arr = (JSONArray) v;
-        List<Repo> list = new ArrayList<Repo>();
+        RepoPage result = new RepoPage();
+        result.rawCount = arr.length();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             if (o.optBoolean("private", false)) continue;
-            list.add(parseRepo(o));
+            result.repos.add(parseRepo(o));
         }
-        return list;
+        return result;
     }
 
     /** 任意公开仓库详情。 */
@@ -256,6 +264,8 @@ public class GitHubApi {
      */
     public static SearchResult searchRepos(Context ctx, String keyword, int page) throws ApiException {
         String q = keyword == null ? "" : keyword.trim();
+        // 让 GitHub 只返回公开仓库，避免私有结果占用分页名额，总数也只统计公开仓库
+        q = q.length() == 0 ? "is:public" : (q + " is:public");
         String url = BASE + "/search/repositories?q=" + Uri.encode(q)
                 + "&per_page=30&page=" + page;
         Object v = getJson(url, ctx, true);
@@ -265,6 +275,7 @@ public class GitHubApi {
         res.totalCount = root.optInt("total_count", 0);
         JSONArray arr = root.optJSONArray("items");
         if (arr != null) {
+            res.rawCount = arr.length();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
                 if (o == null) continue;

@@ -79,7 +79,8 @@ public class TaskStore {
 
     private static JSONArray writeLongs(long[] v) {
         JSONArray a = new JSONArray();
-        for (int i = 0; i < 8; i++) a.put(i < v.length ? v[i] : -1);
+        int len = v == null ? 0 : v.length;
+        for (int i = 0; i < 8; i++) a.put(i < len ? v[i] : -1);
         return a;
     }
 
