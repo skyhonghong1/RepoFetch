@@ -36,11 +36,11 @@ public class MirrorStore {
 
     public static List<Mirror> defaults() {
         List<Mirror> l = new ArrayList<Mirror>();
-        l.add(new Mirror("直连 GitHub", ""));
         l.add(new Mirror("gh-proxy.com", "https://gh-proxy.com/"));
         l.add(new Mirror("ghproxy.net", "https://ghproxy.net/"));
         l.add(new Mirror("gh.ddlc.top", "https://gh.ddlc.top/"));
         l.add(new Mirror("ghfast.top", "https://ghfast.top/"));
+        l.add(new Mirror("直连 GitHub", ""));
         return l;
     }
 
@@ -61,6 +61,9 @@ public class MirrorStore {
         if (list.isEmpty()) {
             list = defaults();
             save(c, list);
+        }
+        if (!sp(c).contains(KEY_SEL)) {
+            sp(c).edit().putString(KEY_SEL, list.get(0).prefix).apply();
         }
         return list;
     }
