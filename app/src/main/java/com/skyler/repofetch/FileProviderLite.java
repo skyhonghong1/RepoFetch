@@ -27,7 +27,7 @@ public class FileProviderLite extends ContentProvider {
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         String p = uri.getPath();
         if (p == null) throw new FileNotFoundException("no path");
-        if (p.startsWith("/")) p = p.substring(1);
+        if (!p.startsWith("/")) p = "/" + p;
         File f = new File(p);
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }

@@ -16,6 +16,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.util.LinkedHashSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Set;
 
 /** 下载 GitHub 仓库 zip 包，支持镜像前缀。 */
@@ -47,6 +49,34 @@ public class Downloader {
             if (c.getResponseCode() == 200) {
                 return new JSONObject(Net.readAll(c.getInputStream()));
             }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        return null;
+    }
+
+    /** API 不可用时，从仓库网页里抠出默认分支。 */
+    private static String htmlBranch(Context ctx, Repo r, String prefix) {
+        HttpURLConnection c = null;
+        try {
+            c = Net.open(prefix + "https://github.com/" + r.owner + "/" + r.name, Net.proxy(ctx), 12000);
+            if (c.getResponseCode() != 200) return null;
+            InputStream in = c.getInputStream();
+            byte[] buf = new byte[32 * 1024];
+            StringBuilder sb = new StringBuilder();
+            int n;
+            int total = 0;
+            while ((n = in.read(buf)) > 0 && total < 400 * 1024) {
+                sb.append(new String(buf, 0, n, "UTF-8"));
+                total += n;
+            }
+            in.close();
+            String html = sb.toString();
+            Matcher m = Pattern.compile("\"defaultBranch\"\\s*:\\s*\"([^\"]+)\"").matcher(html);
+            if (m.find()) return m.group(1);
+            m = Pattern.compile("data-default-branch=\"([^\"]+)\"").matcher(html);
+            if (m.find()) return m.group(1);
         } catch (Exception ignored) {
         } finally {
             if (c != null) c.disconnect();
@@ -140,7 +170,12 @@ public class Downloader {
 
         Set<String> branches = new LinkedHashSet<String>();
         if (r.branch != null && r.branch.length() > 0) branches.add(r.branch);
-        if (defaultBranch != null && defaultBranch.length() > 0) branches.add(defaultBranch);
+        if (defaultBranch != null && defaultBranch.length() > 0) {
+            branches.add(defaultBranch);
+        } else {
+            String hb = htmlBranch(ctx, r, prefix);
+            if (hb != null && hb.length() > 0) branches.add(hb);
+        }
         branches.add("main");
         branches.add("master");
 
