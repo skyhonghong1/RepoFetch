@@ -29,6 +29,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -235,13 +236,14 @@ public class SettingsActivity extends Activity {
         }
         btnSaveToken.setEnabled(false);
         btnSaveToken.setText("验证中…");
+        final Context appCtx = getApplicationContext();
         tokenPool.execute(new Runnable() {
             public void run() {
                 try {
-                    final GitHubApi.UserInfo u = GitHubApi.verifyToken(SettingsActivity.this, tk);
+                    final GitHubApi.UserInfo u = GitHubApi.verifyToken(appCtx, tk);
                     ui.post(new Runnable() {
                         public void run() {
-                            if (isFinishing()) return;
+                            if (isFinishing() || isDestroyed()) return;
                             TokenStore.save(SettingsActivity.this, tk, u.login, u.scopes);
                             etToken.setText("");
                             btnSaveToken.setEnabled(true);
@@ -254,7 +256,7 @@ public class SettingsActivity extends Activity {
                 } catch (final GitHubApi.ApiException e) {
                     ui.post(new Runnable() {
                         public void run() {
-                            if (isFinishing()) return;
+                            if (isFinishing() || isDestroyed()) return;
                             btnSaveToken.setEnabled(true);
                             btnSaveToken.setText("验证并保存");
                             toast("验证失败：" + e.getMessage());
@@ -263,7 +265,7 @@ public class SettingsActivity extends Activity {
                 } catch (final Exception e) {
                     ui.post(new Runnable() {
                         public void run() {
-                            if (isFinishing()) return;
+                            if (isFinishing() || isDestroyed()) return;
                             btnSaveToken.setEnabled(true);
                             btnSaveToken.setText("验证并保存");
                             String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
@@ -284,7 +286,7 @@ public class SettingsActivity extends Activity {
         }
         String login = TokenStore.getLogin(this);
         String scopes = TokenStore.getScopes(this);
-        String lower = scopes.toLowerCase();
+        String lower = scopes.toLowerCase(Locale.US);
         boolean risky = lower.contains("repo") || lower.contains("admin:") || lower.contains("write:") || lower.contains("delete");
         StringBuilder sb = new StringBuilder();
         sb.append("已验证：@").append(login.length() > 0 ? login : "?").append("\n");
@@ -589,6 +591,7 @@ public class SettingsActivity extends Activity {
         btnTestAll.setEnabled(false);
         btnTestAll.setText("同时测试中…");
         final List<MirrorStore.Mirror> snapshot = new ArrayList<MirrorStore.Mirror>(mirrors);
+        final Context appCtx = getApplicationContext();
         final int n = snapshot.size();
         tvTestResult.setText("正在同时测试 " + n + " 个镜像…");
         int sub = Util.color(this, R.attr.tSub);
@@ -609,7 +612,7 @@ public class SettingsActivity extends Activity {
             batch.execute(new Runnable() {
                 public void run() {
                     final String nm = m.name.length() > 0 ? m.name : m.label();
-                    final long ms = Net.latencyForMirror(SettingsActivity.this, m);
+                    final long ms = Net.latencyForMirror(appCtx, m);
                     synchronized (lock) {
                         if (ms >= 0) {
                             okCount[0]++;

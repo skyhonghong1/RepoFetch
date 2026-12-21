@@ -45,6 +45,7 @@ public class TaskStore {
                     t.createdAt = o.optLong("createdAt", 0);
                     t.etag = o.optString("etag", "");
                     t.lastModified = o.optString("lastModified", "");
+                    t.sourceHost = o.optString("sourceHost", "");
                     t.rangeSupported = o.optBoolean("rangeSupported", false);
                     t.segmented = o.optBoolean("segmented", false);
                     t.threadCount = o.optInt("threadCount", 1);
@@ -114,6 +115,7 @@ public class TaskStore {
             o.put("createdAt", t.createdAt);
             o.put("etag", t.etag);
             o.put("lastModified", t.lastModified);
+            o.put("sourceHost", t.sourceHost);
             o.put("rangeSupported", t.rangeSupported);
             o.put("segmented", t.segmented);
             o.put("threadCount", t.threadCount);

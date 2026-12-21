@@ -59,7 +59,7 @@ public class RepoSearchActivity extends Activity {
     private DownloadManager dm;
 
     private int scope = SCOPE_ALL;
-    private int reqSeq = 0;
+    private volatile int reqSeq = 0;
     private boolean loading = false;
 
     private final List<GitHubApi.Repo> scopeRepos = new ArrayList<GitHubApi.Repo>();
@@ -195,6 +195,7 @@ public class RepoSearchActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        reqSeq++;
         if (releaseDialog != null) {
             try {
                 releaseDialog.dismiss();
@@ -292,6 +293,7 @@ public class RepoSearchActivity extends Activity {
                     final List<GitHubApi.Repo> all = new ArrayList<GitHubApi.Repo>();
                     boolean truncated = false;
                     for (int p = 1; p <= MAX_SCOPE_PAGES; p++) {
+                        if (seq != reqSeq) return;
                         List<GitHubApi.Repo> batch = targetScope == SCOPE_STARRED
                                 ? GitHubApi.listStarred(appCtx, login, p)
                                 : GitHubApi.listOwned(appCtx, login, p);

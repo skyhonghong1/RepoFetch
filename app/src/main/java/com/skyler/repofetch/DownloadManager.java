@@ -70,6 +70,7 @@ public class DownloadManager {
         public volatile long createdAt = 0;
         public volatile String etag = "";
         public volatile String lastModified = "";
+        public volatile String sourceHost = "";
         public volatile boolean rangeSupported = false;
         public volatile boolean segmented = false;
         public volatile int threadCount = 1;
@@ -216,7 +217,13 @@ public class DownloadManager {
                 c.setRequestProperty("Accept-Encoding", "identity");
                 if (range != null && range.length() > 0) c.setRequestProperty("Range", range);
                 register(c);
-                int code = c.getResponseCode();
+                int code;
+                try {
+                    code = c.getResponseCode();
+                } catch (Exception e) {
+                    closeConn(c);
+                    throw e;
+                }
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = c.getHeaderField("Location");
                     closeConn(c);
@@ -315,11 +322,10 @@ public class DownloadManager {
     }
 
     private void saveAll() {
-        List<Task> copy;
+        // 锁内快照并写入，避免不同线程的旧快照后落盘覆盖新状态
         synchronized (lock) {
-            copy = new ArrayList<Task>(tasks);
+            TaskStore.save(app, tasks);
         }
-        TaskStore.save(app, copy);
     }
 
     /** 新发起一个下载任务；不限制同时进行的任务数。 */
@@ -461,7 +467,11 @@ public class DownloadManager {
             if (rt.shouldStop() || !isCurrent(t, gen)) return;
 
             boolean existing = t.partUri != null && t.partUri.length() > 0 && canOpenRw(t.partUri);
-            boolean same = existing && p.total > 0 && t.total == p.total;
+            String srcHost = Uri.parse(downloadUrl).getHost();
+            if (srcHost == null) srcHost = "";
+            // 同一来源校验 ETag/Last-Modified 防止远端换文件；换镜像重试只比大小，继续用未下完的内容
+            boolean same = existing && p.total > 0
+                    && (!srcHost.equals(t.sourceHost) || validatorsMatch(t, p));
             boolean canSegment = p.total >= SEGMENT_MIN && p.rangeSupported;
             boolean keep = false;
             if (same && p.rangeSupported && t.done > 0) {
@@ -475,6 +485,7 @@ public class DownloadManager {
                 t.total = p.total;
                 t.etag = p.etag == null ? "" : p.etag;
                 t.lastModified = p.lastModified == null ? "" : p.lastModified;
+                t.sourceHost = srcHost;
                 t.rangeSupported = p.rangeSupported;
                 if ((t.fileName.length() == 0 || "release-asset.bin".equals(t.fileName))
                         && p.fileNameFromServer.length() > 0) {

@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
             int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS,
                     PackageInstaller.STATUS_FAILURE);
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Intent prompt = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                Intent prompt = installPrompt(intent);
                 if (prompt == null) {
                     toast("无法打开安装界面，请确认系统允许安装未知应用");
                     return;
@@ -100,12 +100,22 @@ public class MainActivity extends Activity {
                 }
             } else if (status == PackageInstaller.STATUS_SUCCESS) {
                 toast("安装完成");
+            } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                // 用户取消安装，不提示失败
             } else {
                 String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 toast("安装失败" + (msg == null || msg.length() == 0 ? "" : "：" + msg));
             }
         }
     };
+
+    @SuppressWarnings("deprecation")
+    private Intent installPrompt(Intent intent) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        }
+        return intent.getParcelableExtra(Intent.EXTRA_INTENT);
+    }
 
     private final Runnable ticker = new Runnable() {
         public void run() {
@@ -383,11 +393,12 @@ public class MainActivity extends Activity {
 
     private void quickTest() {
         final MirrorStore.Mirror m = MirrorStore.findSelected(this);
+        final Context appCtx = getApplicationContext();
         tvMirrorHint.setVisibility(View.VISIBLE);
         tvMirrorHint.setText("测速中…");
         testPool.execute(new Runnable() {
             public void run() {
-                final long ms = Net.latencyForMirror(MainActivity.this, m);
+                final long ms = Net.latencyForMirror(appCtx, m);
                 ui.post(new Runnable() {
                     public void run() {
                         if (isFinishing() || isDestroyed()) return;
@@ -778,7 +789,7 @@ public class MainActivity extends Activity {
             pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                     | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            if (android.os.Build.VERSION.SDK_INT >= 26) {
+            if (Build.VERSION.SDK_INT >= 26) {
                 pick.putExtra("android.provider.extra.INITIAL_URI", doc);
             }
             startActivityForResult(pick, REQ_DIR_CHANGE);

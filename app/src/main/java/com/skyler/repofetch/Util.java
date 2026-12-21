@@ -15,6 +15,11 @@ import java.util.regex.Pattern;
 
 public class Util {
 
+    private static final Pattern P_FILENAME_STAR = Pattern.compile(
+            "filename\\*\\s*=\\s*(?:UTF-8''|utf-8''|\"?)([^\";\\r\\n]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_FILENAME = Pattern.compile(
+            "filename\\s*=\\s*\"?([^\";\\r\\n]+)\"?", Pattern.CASE_INSENSITIVE);
+
     /** 输入框右侧「删除」按钮：点击清空对应输入框。 */
     public static void bindClear(final EditText et, View clearBtn) {
         if (et == null || clearBtn == null) return;
@@ -74,12 +79,10 @@ public class Util {
     /** 从 Content-Disposition（或 response-content-disposition 参数）里取文件名。 */
     public static String filenameFromDisposition(String cd) {
         if (cd == null) return "";
-        String s = cd.replace('+', ' ');
         try {
-            Matcher m = Pattern.compile("filename\\*\\s*=\\s*(?:UTF-8''|utf-8''|\"?)([^\";\\r\\n]+)",
-                    Pattern.CASE_INSENSITIVE).matcher(s);
+            Matcher m = P_FILENAME_STAR.matcher(cd);
             if (m.find()) return tidy(Uri.decode(m.group(1)));
-            m = Pattern.compile("filename\\s*=\\s*\"?([^\";\\r\\n]+)\"?", Pattern.CASE_INSENSITIVE).matcher(s);
+            m = P_FILENAME.matcher(cd);
             if (m.find()) return tidy(Uri.decode(m.group(1)));
         } catch (Exception ignored) {
         }

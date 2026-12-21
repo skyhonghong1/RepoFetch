@@ -2,6 +2,8 @@ package com.skyler.repofetch;
 
 import android.net.Uri;
 
+import java.net.URLDecoder;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,6 +33,16 @@ public class LinkTarget {
     }
 
     private static final String HOST_GITHUB = "(?:www\\.)?github\\.com/";
+    private static final Pattern P_SIGNED = Pattern.compile(
+            "https?://release-assets\\.githubusercontent\\.com/[^\\s\"'<>）】]+");
+    private static final Pattern P_LATEST = Pattern.compile(
+            HOST_GITHUB + "([A-Za-z0-9_.\\-]+)/([A-Za-z0-9_.\\-]+)/releases/latest/download/([^\\s\"'?#）]+)");
+    private static final Pattern P_DOWNLOAD = Pattern.compile(
+            HOST_GITHUB + "([A-Za-z0-9_.\\-]+)/([A-Za-z0-9_.\\-]+)/releases/download/([^\\s\"'?#）]+)/([^/\\s\"'?#）]+)");
+    private static final Pattern P_RELEASE_PAGE = Pattern.compile(
+            ".*github\\.com/[^/\\s]+/[^/\\s]+/releases/?\\s*$");
+    private static final Pattern P_RELEASE_LATEST_PAGE = Pattern.compile(
+            ".*github\\.com/[^/\\s]+/[^/\\s]+/releases/latest/?\\s*$");
 
     public static LinkTarget parse(String text) {
         if (text == null) return null;
@@ -38,7 +50,7 @@ public class LinkTarget {
         if (s.length() == 0) return null;
 
         // 1) 浏览器复制到的临时签名直链（GitHub Release 资源）
-        Matcher m = Pattern.compile("https?://release-assets\\.githubusercontent\\.com/[^\\s\"'<>）】]+").matcher(s);
+        Matcher m = P_SIGNED.matcher(s);
         if (m.find()) {
             String url = trimTail(m.group(0));
             if (!url.contains("/github-production-release-asset")) return null;
@@ -52,8 +64,7 @@ public class LinkTarget {
         }
 
         // 2) /releases/latest/download/{file}（自动指向最新版本资源）
-        m = Pattern.compile(HOST_GITHUB + "([A-Za-z0-9_.\\-]+)/([A-Za-z0-9_.\\-]+)/releases/latest/download/([^\\s\"'?#）]+)")
-                .matcher(s);
+        m = P_LATEST.matcher(s);
         if (m.find()) {
             String file = cleanName(Uri.decode(m.group(3)));
             if (file.length() == 0) return null;
@@ -68,8 +79,7 @@ public class LinkTarget {
         }
 
         // 3) /releases/download/{tag}/{file}（tag 允许包含斜杠，例如 release/1.0）
-        m = Pattern.compile(HOST_GITHUB + "([A-Za-z0-9_.\\-]+)/([A-Za-z0-9_.\\-]+)/releases/download/([^\\s\"'?#）]+)/([^/\\s\"'?#）]+)")
-                .matcher(s);
+        m = P_DOWNLOAD.matcher(s);
         if (m.find()) {
             String tag = cleanName(Uri.decode(m.group(3)));
             String file = cleanName(Uri.decode(m.group(4)));
@@ -90,10 +100,10 @@ public class LinkTarget {
     /** 是不是“看起来像 GitHub 链接但类型不对”，用于给出更准确的提示。 */
     public static boolean isReleasePageLink(String text) {
         if (text == null) return false;
-        String s = text.toLowerCase();
+        String s = text.toLowerCase(Locale.US);
         return s.contains("github.com/") && (s.contains("/releases/tag/")
-                || s.matches(".*github\\.com/[^/\\s]+/[^/\\s]+/releases/?\\s*$")
-                || s.matches(".*github\\.com/[^/\\s]+/[^/\\s]+/releases/latest/?\\s*$"));
+                || P_RELEASE_PAGE.matcher(s).matches()
+                || P_RELEASE_LATEST_PAGE.matcher(s).matches());
     }
 
     private static String stripGit(String s) {
@@ -136,7 +146,7 @@ public class LinkTarget {
             String v = kv.substring(eq + 1);
             String dv;
             try {
-                dv = Uri.decode(v);
+                dv = URLDecoder.decode(v, "UTF-8");
             } catch (Exception e) {
                 dv = v;
             }
@@ -149,7 +159,7 @@ public class LinkTarget {
         // 兜底：整个查询串解码后再找一次 filename=
         String dq;
         try {
-            dq = Uri.decode(query).replace('+', ' ');
+            dq = URLDecoder.decode(query, "UTF-8");
         } catch (Exception e) {
             dq = query;
         }
