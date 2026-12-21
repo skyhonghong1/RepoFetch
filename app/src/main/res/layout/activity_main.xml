@@ -185,8 +185,139 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- 搜索 GitHub 仓库：关键词搜索 / 我 Star 的 / 我创建的；点仓库弹 Release 弹窗 -->
     <LinearLayout
-        android:id="@+id/card_status"
+        style="@style/Card"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:padding="14dp">
+
+        <TextView
+            style="@style/Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="搜索 GitHub 仓库（只显示公开仓库）" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="输入关键词直接搜，不用加 repo: 或 /；包含关键词的仓库都会列出，匹配度高的排前面。点仓库只显示它的 APK 文件。"
+            android:textColor="?attr/tSub"
+            android:textSize="11sp"
+            android:layout_marginTop="6dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="10dp">
+
+            <Button
+                android:id="@+id/btn_starred"
+                style="@style/BtnGhost"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="我 Star 的" />
+
+            <Button
+                android:id="@+id/btn_owned"
+                style="@style/BtnGhost"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:text="我创建的" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp">
+
+            <EditText
+                android:id="@+id/et_search"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_input"
+                android:padding="10dp"
+                android:hint="输入关键词，例如 openclaw"
+                android:inputType="text"
+                android:maxLines="1"
+                android:textSize="13sp"
+                android:textColor="?attr/tText"
+                android:textColorHint="?attr/tSub"
+                android:importantForAutofill="no" />
+
+            <Button
+                android:id="@+id/btn_search"
+                style="@style/BtnGhost"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:minWidth="70dp"
+                android:layout_marginStart="8dp"
+                android:text="搜索" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:id="@+id/row_search_status">
+
+            <TextView
+                android:id="@+id/tv_search_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="?attr/tSub"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tv_search_refresh"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="刷新"
+                android:textColor="?attr/tAccent"
+                android:textSize="11sp"
+                android:padding="4dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/ll_repo_results"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="4dp" />
+
+        <Button
+            android:id="@+id/btn_repo_more"
+            style="@style/BtnGhost"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="8dp"
+            android:text="加载更多"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btn_repo_retry"
+            style="@style/BtnGhost"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="8dp"
+            android:text="重试"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- 下载任务列表：多任务同时下载，每个 8 线程；未完成无限保留 -->
+    <LinearLayout
+        android:id="@+id/card_tasks"
         style="@style/Card"
         android:layout_marginStart="14dp"
         android:layout_marginEnd="14dp"
@@ -194,48 +325,17 @@
         android:visibility="gone">
 
         <TextView
-            android:id="@+id/tv_repo"
-            android:layout_width="match_parent"
+            style="@style/Label"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="?attr/tText"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:maxLines="2"
-            android:ellipsize="end" />
-
-        <ProgressBar
-            android:id="@+id/pb"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="10dp"
-            android:max="100"
-            android:progress="0"
-            android:progressTint="?attr/tAccent"
-            android:progressBackgroundTint="?attr/tCard2" />
+            android:text="下载任务（未完成会自动保留）" />
 
         <LinearLayout
+            android:id="@+id/ll_tasks"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="8dp">
-
-            <TextView
-                android:id="@+id/tv_status"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="?attr/tSub"
-                android:textSize="12sp"
-                android:text="准备中…" />
-
-            <TextView
-                android:id="@+id/tv_speed"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="?attr/tAccent"
-                android:textSize="12sp" />
-        </LinearLayout>
+            android:orientation="vertical"
+            android:layout_marginTop="4dp" />
     </LinearLayout>
 
     <LinearLayout

@@ -85,6 +85,60 @@ public class Util {
         return r;
     }
 
+    /** 仓库地址/简写解析：支持 owner/repo、github.com/owner/repo、https://github.com/owner/repo/...。 */
+    public static String[] parseRepoRef(String text) {
+        if (text == null) return null;
+        String s = text.trim();
+        if (s.length() == 0) return null;
+        int sp = s.indexOf(' ');
+        if (sp > 0) s = s.substring(0, sp);
+        String lower = s.toLowerCase(Locale.US);
+        String[] prefixes = {"https://github.com/", "http://github.com/",
+                "https://www.github.com/", "http://www.github.com/",
+                "github.com/", "www.github.com/"};
+        for (String p : prefixes) {
+            if (lower.startsWith(p)) {
+                s = s.substring(p.length());
+                break;
+            }
+        }
+        int cut = s.length();
+        int q = s.indexOf('?');
+        if (q >= 0 && q < cut) cut = q;
+        int hash = s.indexOf('#');
+        if (hash >= 0 && hash < cut) cut = hash;
+        s = s.substring(0, cut);
+        String[] parts = s.split("/");
+        java.util.List<String> seg = new java.util.ArrayList<String>();
+        for (String part : parts) {
+            if (part != null && part.length() > 0) seg.add(part);
+        }
+        if (seg.size() < 2) return null;
+        String owner = seg.get(0);
+        String repo = seg.get(1);
+        if (repo.toLowerCase(Locale.US).endsWith(".git")) repo = repo.substring(0, repo.length() - 4);
+        String ok = "[A-Za-z0-9_.\\-]+";
+        if (!owner.matches(ok) || !repo.matches(ok) || owner.equals(".") || owner.equals("..")
+                || repo.equals(".") || repo.equals("..")) {
+            return null;
+        }
+        return new String[]{owner, repo};
+    }
+
+    /** ISO 时间取日期部分，例如 2026-12-20T10:00:00Z → 2026-12-20。 */
+    public static String shortDate(String iso) {
+        if (iso == null) return "";
+        String t = iso.trim();
+        if (t.length() >= 10) return t.substring(0, 10);
+        return t;
+    }
+
+    public static String countStr(int n) {
+        if (n >= 10000) return String.format(Locale.US, "%.1fw", n / 10000.0);
+        if (n >= 1000) return String.format(Locale.US, "%.1fk", n / 1000.0);
+        return String.valueOf(n);
+    }
+
     /** 从目录 tree uri 里取一个可读的名字，例如 Download/Repo。 */
     public static String dirName(Uri treeUri) {
         try {

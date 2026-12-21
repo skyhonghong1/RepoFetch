@@ -33,16 +33,17 @@ public class SettingsActivity extends Activity {
 
     private ScrollView svSettings;
     private LinearLayout llMirrors;
-    private TextView tvTestResult, tvDownloadDir;
+    private TextView tvTestResult, tvDownloadDir, tvTokenStatus;
     private EditText etName, etPrefix, etHost, etPort, etToken;
     private CheckBox cbProxy;
     private RadioGroup rgTheme;
     private RadioButton rbSystem, rbDark, rbLight;
-    private Button btnTestAll;
+    private Button btnTestAll, btnSaveToken, btnClearToken;
 
     private final List<MirrorStore.Mirror> mirrors = new ArrayList<MirrorStore.Mirror>();
     private final List<View> rows = new ArrayList<View>();
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService tokenPool = Executors.newSingleThreadExecutor();
     private boolean testing;
     private boolean themeReady;
 
@@ -61,6 +62,9 @@ public class SettingsActivity extends Activity {
         etHost = findViewById(R.id.et_host);
         etPort = findViewById(R.id.et_port);
         etToken = findViewById(R.id.et_token);
+        tvTokenStatus = findViewById(R.id.tv_token_status);
+        btnSaveToken = findViewById(R.id.btn_save_token);
+        btnClearToken = findViewById(R.id.btn_clear_token);
         cbProxy = findViewById(R.id.cb_proxy);
         rgTheme = findViewById(R.id.rg_theme);
         rbSystem = findViewById(R.id.rb_theme_system);
@@ -104,10 +108,14 @@ public class SettingsActivity extends Activity {
             }
         });
 
-        findViewById(R.id.btn_save_token).setOnClickListener(new View.OnClickListener() {
+        btnSaveToken.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                cfg().edit().putString("token", etToken.getText().toString().trim()).apply();
-                toast("Token 已保存到本机（当前版本尚未用于任何请求）");
+                verifyAndSaveToken();
+            }
+        });
+        btnClearToken.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmClearToken();
             }
         });
 
@@ -122,6 +130,10 @@ public class SettingsActivity extends Activity {
                 String mode = checkedId == R.id.rb_theme_dark ? Prefs.THEME_DARK
                         : (checkedId == R.id.rb_theme_light ? Prefs.THEME_LIGHT : Prefs.THEME_SYSTEM);
                 if (mode.equals(Prefs.theme(SettingsActivity.this))) return;
+                // 切换主题前清掉输入框焦点，避免重建后界面自动滚到 Token 输入框
+                View focused = getCurrentFocus();
+                if (focused != null) focused.clearFocus();
+                svSettings.clearFocus();
                 Prefs.setTheme(SettingsActivity.this, mode);
                 // 只重建当前设置页，不退出设置
                 recreate();
@@ -131,6 +143,7 @@ public class SettingsActivity extends Activity {
         loadPrefs();
         reloadMirrors();
         updateDirLabel();
+        updateTokenUi();
 
         if (savedInstanceState != null) {
             final int scrollY = savedInstanceState.getInt("scroll_y", 0);
@@ -159,7 +172,112 @@ public class SettingsActivity extends Activity {
         cbProxy.setChecked(cfg().getBoolean("proxy_on", false));
         etHost.setText(cfg().getString("proxy_host", "127.0.0.1"));
         etPort.setText(cfg().getString("proxy_port", "7890"));
-        etToken.setText(cfg().getString("token", ""));
+        // 1.2 及以前把 Token 明文存在 cfg 里且从未验证过；现在统一迁移到 Keystore 加密存储（需重新验证）
+        if (cfg().contains("token")) cfg().edit().remove("token").apply();
+        etToken.setText("");
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        tokenPool.shutdownNow();
+    }
+
+    private void verifyAndSaveToken() {
+        final String tk = etToken.getText().toString().trim();
+        if (tk.length() == 0) {
+            toast("请先粘贴 GitHub Token");
+            return;
+        }
+        btnSaveToken.setEnabled(false);
+        btnSaveToken.setText("验证中…");
+        tokenPool.execute(new Runnable() {
+            public void run() {
+                try {
+                    final GitHubApi.UserInfo u = GitHubApi.verifyToken(SettingsActivity.this, tk);
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (isFinishing()) return;
+                            TokenStore.save(SettingsActivity.this, tk, u.login, u.scopes);
+                            etToken.setText("");
+                            btnSaveToken.setEnabled(true);
+                            btnSaveToken.setText("验证并保存");
+                            updateTokenUi();
+                            String scopeStr = u.scopes.length() == 0 ? "无 scope（仅公开信息）" : u.scopes;
+                            toast("验证成功：@" + u.login + " · " + scopeStr);
+                        }
+                    });
+                } catch (final GitHubApi.ApiException e) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (isFinishing()) return;
+                            btnSaveToken.setEnabled(true);
+                            btnSaveToken.setText("验证并保存");
+                            toast("验证失败：" + e.getMessage());
+                        }
+                    });
+                } catch (final Exception e) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (isFinishing()) return;
+                            btnSaveToken.setEnabled(true);
+                            btnSaveToken.setText("验证并保存");
+                            String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                            toast("验证失败：" + m);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private void updateTokenUi() {
+        if (!TokenStore.hasToken(this)) {
+            tvTokenStatus.setText("未设置：点「我 Star 的」「我创建的」前需要先验证 Token；直接搜索公开仓库不需要 Token。");
+            tvTokenStatus.setTextColor(Util.color(this, R.attr.tSub));
+            btnClearToken.setVisibility(View.GONE);
+            return;
+        }
+        String login = TokenStore.getLogin(this);
+        String scopes = TokenStore.getScopes(this);
+        String lower = scopes.toLowerCase();
+        boolean risky = lower.contains("repo") || lower.contains("admin:") || lower.contains("write:") || lower.contains("delete");
+        StringBuilder sb = new StringBuilder();
+        sb.append("已验证：@").append(login.length() > 0 ? login : "?").append("\n");
+        sb.append("Token：").append(TokenStore.masked(this)).append("（本机加密保存）");
+        if (risky) {
+            sb.append("\n注意：此 Token 带有 ").append(scopes)
+                    .append(" 权限，可访问私有仓库；建议换成不勾任何权限的 Classic Token。App 只显示公开仓库。");
+            tvTokenStatus.setTextColor(Util.color(this, R.attr.tDanger));
+        } else if (scopes.length() == 0) {
+            sb.append("\n权限：无 scope（仅公开信息）");
+            tvTokenStatus.setTextColor(Util.color(this, R.attr.tSub));
+        } else {
+            sb.append("\n权限：").append(scopes);
+            tvTokenStatus.setTextColor(Util.color(this, R.attr.tSub));
+        }
+        tvTokenStatus.setText(sb.toString());
+        btnClearToken.setVisibility(View.VISIBLE);
+    }
+
+    private void confirmClearToken() {
+        if (!TokenStore.hasToken(this)) {
+            toast("还没有保存 Token");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("清除 Token")
+                .setMessage("清除后「我 Star 的」「我创建的」需要重新填写并验证 Token；搜索公开仓库和下载不受影响。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("清除", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        TokenStore.clear(SettingsActivity.this);
+                        etToken.setText("");
+                        updateTokenUi();
+                        toast("Token 已清除");
+                    }
+                })
+                .show();
     }
 
     private void updateDirLabel() {

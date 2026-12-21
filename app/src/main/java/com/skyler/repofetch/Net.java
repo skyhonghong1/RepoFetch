@@ -36,7 +36,7 @@ public class Net {
     }
 
     public static String token(Context c) {
-        return cfg(c).getString("token", "").trim();
+        return TokenStore.getToken(c);
     }
 
     public static HttpURLConnection open(String url, Proxy p, int timeoutMs) throws Exception {

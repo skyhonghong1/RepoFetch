@@ -12,10 +12,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 镜像源存储。支持三类：
- * KIND_PREFIX  —— 前缀代理：前缀 + 完整 GitHub 链接（gh-proxy 等）
- * KIND_DAO     —— DaoCloud：前缀 + 去掉 https:// 的 GitHub 链接
- * KIND_RELEASE —— 收录制 Release 镜像：前缀 + owner/repo/tag/file（阿里云、清华 TUNA、中科大等）
+ * 镜像源存储。支持两类通用源：
+ * KIND_PREFIX —— 前缀代理：前缀 + 完整 GitHub 链接（gh-proxy 等）
+ * KIND_DAO    —— DaoCloud：前缀 + 去掉 https:// 的 GitHub 链接
+ *
+ * 已移除收录制 Release 镜像（阿里云 / 清华 / 中科大）：它们只镜像热门项目，未收录就 404，
+ * 不符合“访问所有 GitHub Release”的要求。
  */
 public class MirrorStore {
 
@@ -23,14 +25,14 @@ public class MirrorStore {
     private static final String KEY_LIST = "list";
     private static final String KEY_SEL = "selected";
     private static final String KEY_VER = "ver";
-    private static final int VER = 2;
+    private static final int VER = 3;
 
     public static final int KIND_PREFIX = 0;
     public static final int KIND_DAO = 1;
-    public static final int KIND_RELEASE = 2;
 
-    /** 测速探针：小文件，支持 Range 只取 1 字节。 */
-    public static final String PROBE_RAW = "https://raw.githubusercontent.com/github/gitignore/main/README.md";
+    /** 测速探针：真实的 GitHub Release 小文件，只取 1 字节。 */
+    public static final String PROBE_RELEASE =
+            "https://github.com/skyhonghong1/RepoFetch/releases/download/v1.2/RepoFetch-1.2.apk";
 
     public static class Mirror {
         public String name;
@@ -54,9 +56,8 @@ public class MirrorStore {
         /** 设置页里显示的一行说明。 */
         public String desc() {
             if (prefix.length() == 0) return "直连（不使用镜像前缀）";
-            if (kind == KIND_RELEASE) return "Release 镜像 · " + prefix;
-            if (kind == KIND_DAO) return "Release 镜像 · " + prefix;
-            return prefix;
+            if (kind == KIND_DAO) return "通用镜像（去掉 https:// 拼接）· " + prefix;
+            return "通用前缀代理 · " + prefix;
         }
 
         /** 测速状态行里显示的短地址。 */
@@ -71,23 +72,23 @@ public class MirrorStore {
 
     public static List<Mirror> defaults() {
         List<Mirror> l = new ArrayList<Mirror>();
-        // 常用加速代理
-        l.add(new Mirror("gh-proxy.com", "https://gh-proxy.com/"));
         l.add(new Mirror("gh-proxy.org", "https://gh-proxy.org/"));
-        l.add(new Mirror("ghproxy.net", "https://ghproxy.net/"));
+        l.add(new Mirror("gh-proxy.com", "https://gh-proxy.com/"));
         l.add(new Mirror("githubproxy.cc", "https://githubproxy.cc/"));
-        // 大厂 / 高校 Release 镜像
+        l.add(new Mirror("ghproxy.net", "https://ghproxy.net/"));
         l.add(new Mirror("DaoCloud 镜像", "https://files.m.daocloud.io/", KIND_DAO));
-        l.add(new Mirror("阿里云 Release 镜像", "https://mirrors.aliyun.com/github/releases/", KIND_RELEASE));
-        l.add(new Mirror("清华 TUNA Release 镜像", "https://mirrors.tuna.tsinghua.edu.cn/github-release/", KIND_RELEASE));
-        l.add(new Mirror("中科大 Release 镜像", "https://mirrors.ustc.edu.cn/github-release/", KIND_RELEASE));
         l.add(new Mirror("直连 GitHub", ""));
         return l;
     }
 
-    /** 1.1 及以前的默认源，升级时清理掉（其中 ghfast.top / gh.ddlc.top 经常不可用）。 */
+    /** 1.1 / 1.2 的默认源，升级时清理掉，避免重复或把已被移除的收录制源带回来。 */
     private static final String[] OLD_DEFAULT_PREFIXES = {
-            "https://gh-proxy.com/", "https://ghproxy.net/", "https://gh.ddlc.top/", "https://ghfast.top/", ""
+            "https://gh-proxy.com/", "https://gh-proxy.org/", "https://ghproxy.net/",
+            "https://githubproxy.cc/", "https://gh.ddlc.top/", "https://ghfast.top/",
+            "https://files.m.daocloud.io/",
+            "https://mirrors.aliyun.com/github/releases/",
+            "https://mirrors.tuna.tsinghua.edu.cn/github-release/",
+            "https://mirrors.ustc.edu.cn/github-release/", ""
     };
 
     public static List<Mirror> load(Context c) {
@@ -101,8 +102,9 @@ public class MirrorStore {
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject o = a.optJSONObject(i);
                     if (o == null) continue;
-                    list.add(new Mirror(o.optString("name", ""), o.optString("prefix", ""),
-                            o.optInt("kind", KIND_PREFIX)));
+                    int kind = o.optInt("kind", KIND_PREFIX);
+                    if (kind != KIND_PREFIX && kind != KIND_DAO) continue;
+                    list.add(new Mirror(o.optString("name", ""), o.optString("prefix", ""), kind));
                 }
             } catch (Exception ignored) {
             }
@@ -111,14 +113,15 @@ public class MirrorStore {
             list = defaults();
             save(c, list);
         } else if (ver < VER) {
-            // 升级迁移：换成新的默认列表（常用代理 + 大厂 Release 镜像），保留用户自己添加的源
+            // 升级迁移：换成新的通用源默认列表，保留用户自己添加的通用前缀源（放在“直连 GitHub”前面）
             Set<String> old = new HashSet<String>();
             for (String p : OLD_DEFAULT_PREFIXES) old.add(p);
             List<Mirror> merged = defaults();
             Set<String> have = new HashSet<String>();
             for (Mirror m : merged) have.add(m.kind + "|" + m.prefix);
             for (Mirror m : list) {
-                if (m.kind == KIND_PREFIX && old.contains(m.prefix)) continue;
+                if (m.kind != KIND_PREFIX) continue;
+                if (old.contains(m.prefix)) continue;
                 String key = m.kind + "|" + m.prefix;
                 if (!have.contains(key)) {
                     merged.add(merged.size() - 1, m); // 放在“直连 GitHub”前面
@@ -174,11 +177,22 @@ public class MirrorStore {
         return all.isEmpty() ? new Mirror("直连 GitHub", "") : all.get(0);
     }
 
-    /** 测速地址：前缀代理走 raw 小文件；收录制 Release 镜像与 DaoCloud 测站点根地址。 */
+    /** 把原始 GitHub Release 文件链接映射到指定镜像；signed 临时直链只能直连，不走镜像。 */
+    public static String apply(Mirror m, String originalUrl) {
+        if (originalUrl == null || originalUrl.length() == 0) return originalUrl;
+        boolean signed = originalUrl.startsWith("https://release-assets.githubusercontent.com/");
+        if (signed || m == null || m.prefix == null || m.prefix.length() == 0) return originalUrl;
+        if (m.kind == KIND_DAO) return m.prefix + stripScheme(originalUrl);
+        return m.prefix + originalUrl;
+    }
+
+    private static String stripScheme(String url) {
+        if (url.startsWith("https://")) return url.substring("https://".length());
+        if (url.startsWith("http://")) return url.substring("http://".length());
+        return url;
+    }
+
     public static String probeUrl(Mirror m) {
-        if (m.kind == KIND_PREFIX) {
-            return (m.prefix == null ? "" : m.prefix) + PROBE_RAW;
-        }
-        return m.prefix;
+        return apply(m, PROBE_RELEASE);
     }
 }

@@ -68,7 +68,7 @@ public class LinkTarget {
         }
 
         // 3) /releases/download/{tag}/{file}（tag 允许包含斜杠，例如 release/1.0）
-        m = Pattern.compile(HOST_GITHUB + "([A-Za-z0-9_.\\-]+)/([A-Za-z0-9_.\\-]+)/releases/download/([^\\s\"'?#）]+?)/([^/\\s\"'?#）]+)")
+        m = Pattern.compile(HOST_GITHUB + "([A-Za-z0-9_.\\-]+)/([A-Za-z0-9_.\\-]+)/releases/download/([^\\s\"'?#）]+)/([^/\\s\"'?#）]+)")
                 .matcher(s);
         if (m.find()) {
             String tag = cleanName(Uri.decode(m.group(3)));
