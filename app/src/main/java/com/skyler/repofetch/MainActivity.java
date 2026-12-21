@@ -30,6 +30,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -615,13 +616,18 @@ public class MainActivity extends Activity {
     }
 
     private void openFile(HistoryStore.Item it) {
+        Uri uri = Uri.parse(it.uri);
+        String name = it.filename == null ? "" : it.filename.toLowerCase(Locale.US);
+        boolean apk = name.endsWith(".apk")
+                || "application/vnd.android.package-archive".equals(it.mime);
         try {
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(Uri.parse(it.uri), it.mime);
+            i.setDataAndType(uri, apk ? "application/vnd.android.package-archive" : it.mime);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception e) {
-            toast("没有能打开该文件的应用，可以点「打开文件夹」用它对应的应用打开");
+            toast(apk ? "无法打开安装界面，请确认系统允许安装未知应用"
+                    : "没有能打开该文件的应用，可以点「打开文件夹」用它对应的应用打开");
         }
     }
 

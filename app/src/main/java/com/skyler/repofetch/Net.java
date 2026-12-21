@@ -45,7 +45,7 @@ public class Net {
         c.setConnectTimeout(timeoutMs);
         c.setReadTimeout(timeoutMs);
         c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "RepoFetch/1.5 (Android)");
+        c.setRequestProperty("User-Agent", "RepoFetch/1.5.1 (Android)");
         c.setRequestProperty("Accept", "*/*");
         return c;
     }

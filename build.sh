@@ -8,7 +8,7 @@ BT=${BUILD_TOOLS:-$SDK/build-tools/35.0.0}
 PLATFORM=${PLATFORM_JAR:-$SDK/platforms/android-35/android.jar}
 ROOT=$(cd "$(dirname "$0")" && pwd)
 OUT=$ROOT/build-out
-APK_NAME=${APK_NAME:-RepoFetch-1.5.apk}
+APK_NAME=${APK_NAME:-RepoFetch-1.5.1.apk}
 
 rm -rf "$OUT"
 mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/dex"
@@ -22,7 +22,7 @@ echo "== aapt2 link =="
   --manifest "$ROOT/app/src/main/AndroidManifest.xml" \
   --java "$OUT/gen" \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 6 --version-name 1.5 \
+  --version-code 7 --version-name 1.5.1 \
   "$OUT/res/resources.zip"
 
 echo "== javac =="

@@ -462,7 +462,7 @@
             android:id="@+id/tv_about"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="安卓GitHub下载 1.5 · 仅支持 Android"
+            android:text="安卓GitHub下载 1.5.1 · 仅支持 Android"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:gravity="center"
