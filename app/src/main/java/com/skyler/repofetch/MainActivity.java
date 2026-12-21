@@ -45,20 +45,15 @@ public class MainActivity extends Activity {
     private static final int REQ_DIR_IMPORT = 101;
     private static final int REQ_DIR_CHANGE = 102;
 
-    private static final int MODE_NONE = 0;
-    private static final int MODE_SEARCH = 1;
-    private static final int MODE_STARRED = 2;
-    private static final int MODE_OWNED = 3;
 
-    private EditText etUrl, etSearch;
+    private EditText etUrl;
     private Spinner spMirror;
-    private TextView tvDirName, tvDir, tvEmpty, tvMirrorHint, tvSearchStatus, tvSearchRefresh;
-    private LinearLayout llHistory, llTasks, llRepoResults;
-    private View cardTasks, rowSearchStatus;
-    private Button btnImport, btnRepoMore, btnRepoRetry;
+    private TextView tvDirName, tvDir, tvEmpty, tvMirrorHint;
+    private LinearLayout llHistory, llTasks;
+    private View cardTasks;
+    private Button btnImport;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService apiPool = Executors.newCachedThreadPool();
     private final ExecutorService testPool = Executors.newSingleThreadExecutor();
     private final List<MirrorStore.Mirror> mirrors = new ArrayList<MirrorStore.Mirror>();
 
@@ -66,17 +61,6 @@ public class MainActivity extends Activity {
     private boolean spinnerReady;
     private boolean appliedDark;
     private LinkTarget pendingTarget;
-
-    private int repoMode = MODE_NONE;
-    private String repoQuery = "";
-    private int repoPage = 0;
-    private int repoTotal = -1;
-    private int repoLoaded = 0;
-    private int repoReqSeq = 0;
-    private boolean repoLoading = false;
-
-    private Dialog releaseDialog;
-    private int releaseDialogSeq = 0;
 
     private final Map<String, TaskRow> taskRows = new HashMap<String, TaskRow>();
     private final Map<String, long[]> speedTrack = new HashMap<String, long[]>();
@@ -113,28 +97,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        TokenStore.migrateLegacy(this, null);
         ThemeUtil.apply(this);
         appliedDark = ThemeUtil.isDark(this);
         setContentView(R.layout.activity_main);
         dm = DownloadManager.get(this);
 
         etUrl = findViewById(R.id.et_url);
-        etSearch = findViewById(R.id.et_search);
         spMirror = findViewById(R.id.sp_mirror);
         tvDirName = findViewById(R.id.tv_dir_name);
         tvDir = findViewById(R.id.tv_dir);
         tvEmpty = findViewById(R.id.tv_empty);
         tvMirrorHint = findViewById(R.id.tv_mirror_hint);
-        tvSearchStatus = findViewById(R.id.tv_search_status);
-        tvSearchRefresh = findViewById(R.id.tv_search_refresh);
         llHistory = findViewById(R.id.ll_history);
         llTasks = findViewById(R.id.ll_tasks);
-        llRepoResults = findViewById(R.id.ll_repo_results);
         cardTasks = findViewById(R.id.card_tasks);
-        rowSearchStatus = findViewById(R.id.row_search_status);
         btnImport = findViewById(R.id.btn_import);
-        btnRepoMore = findViewById(R.id.btn_repo_more);
-        btnRepoRetry = findViewById(R.id.btn_repo_retry);
 
         findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -156,47 +134,9 @@ public class MainActivity extends Activity {
                 quickTest();
             }
         });
-        findViewById(R.id.btn_starred).setOnClickListener(new View.OnClickListener() {
+        findViewById(R.id.btn_search_repo).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openTokenList(MODE_STARRED);
-            }
-        });
-        findViewById(R.id.btn_owned).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                openTokenList(MODE_OWNED);
-            }
-        });
-        findViewById(R.id.btn_search).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                doSearch();
-            }
-        });
-        etSearch.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
-                if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE
-                        || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
-                        && event.getAction() == KeyEvent.ACTION_DOWN)) {
-                    doSearch();
-                    return true;
-                }
-                return false;
-            }
-        });
-        tvSearchRefresh.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                refreshRepos();
-            }
-        });
-        btnRepoMore.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (!repoLoading && repoMode != MODE_NONE) {
-                    loadRepos(repoMode, repoQuery, repoPage + 1, true);
-                }
-            }
-        });
-        btnRepoRetry.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                refreshRepos();
+                startActivity(new Intent(MainActivity.this, RepoSearchActivity.class));
             }
         });
         tvDir.setOnClickListener(new View.OnClickListener() {
@@ -260,15 +200,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (releaseDialog != null) {
-            try {
-                releaseDialog.dismiss();
-            } catch (Exception ignored) {
-            }
-            releaseDialog = null;
-        }
         ui.removeCallbacksAndMessages(null);
-        apiPool.shutdownNow();
         testPool.shutdownNow();
     }
 
@@ -436,8 +368,19 @@ public class MainActivity extends Activity {
         }
         if (text == null || text.trim().length() == 0) return;
         setIntent(new Intent(Intent.ACTION_MAIN));
+        // 分享 / 外部打开只回填到首页输入框，不自动下载，必须由用户点击「解析并下载」
         etUrl.setText(text);
-        startImport(text);
+        etUrl.setSelection(text.length());
+        findViewById(R.id.sv_main).post(new Runnable() {
+            public void run() {
+                findViewById(R.id.sv_main).scrollTo(0, 0);
+            }
+        });
+        if (LinkTarget.parse(text) != null) {
+            toast("已填入 Release 链接，请点「解析并下载」继续");
+        } else {
+            toastReject(text);
+        }
     }
 
     private void pasteFromClipboard() {
@@ -502,380 +445,6 @@ public class MainActivity extends Activity {
         MirrorStore.Mirror m = MirrorStore.findSelected(this);
         dm.start(target, m, Prefs.dirUri(this));
         toast("已开始下载：" + target.title());
-    }
-
-    // ---------------- 仓库搜索 / 我 Star 的 / 我创建的 ----------------
-
-    private void doSearch() {
-        String q = etSearch.getText() == null ? "" : etSearch.getText().toString().trim();
-        if (q.length() == 0) {
-            toast("请输入搜索关键词");
-            return;
-        }
-        repoQuery = q;
-        loadRepos(MODE_SEARCH, q, 1, false);
-    }
-
-    private void openTokenList(final int mode) {
-        if (!TokenStore.hasToken(this) || TokenStore.getLogin(this).length() == 0) {
-            new AlertDialog.Builder(this)
-                    .setTitle("需要先验证 GitHub Token")
-                    .setMessage("「我 Star 的」和「我创建的」要用 GitHub Token 读取账号。\n\n请到设置里粘贴 Classic Token（所有权限都不勾即可），点「验证并保存」。\n\n只搜索公开仓库不需要 Token，直接在输入框输入关键词搜索即可。")
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("去设置", new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface dialog, int which) {
-                            startActivity(new Intent(MainActivity.this, SettingsActivity.class));
-                        }
-                    })
-                    .show();
-            return;
-        }
-        loadRepos(mode, "", 1, false);
-    }
-
-    private void refreshRepos() {
-        if (repoMode == MODE_NONE || repoLoading) return;
-        if (repoMode == MODE_SEARCH) {
-            String q = etSearch.getText() == null ? "" : etSearch.getText().toString().trim();
-            if (q.length() == 0) return;
-            repoQuery = q;
-            loadRepos(MODE_SEARCH, q, 1, false);
-        } else {
-            loadRepos(repoMode, "", 1, false);
-        }
-    }
-
-    private void loadRepos(final int mode, final String query, final int page, final boolean append) {
-        final int seq = ++repoReqSeq;
-        repoLoading = true;
-        rowSearchStatus.setVisibility(View.VISIBLE);
-        if (!append) {
-            llRepoResults.removeAllViews();
-            repoLoaded = 0;
-            repoPage = 0;
-            repoTotal = -1;
-            btnRepoMore.setVisibility(View.GONE);
-            btnRepoRetry.setVisibility(View.GONE);
-            tvSearchRefresh.setVisibility(View.GONE);
-            tvSearchStatus.setText(mode == MODE_SEARCH ? "正在搜索…"
-                    : (mode == MODE_STARRED ? "正在读取我 Star 的仓库…" : "正在读取我创建的仓库…"));
-        } else {
-            btnRepoMore.setEnabled(false);
-            btnRepoMore.setText("加载中…");
-            btnRepoRetry.setVisibility(View.GONE);
-        }
-        final String login = TokenStore.getLogin(this);
-        final Context appCtx = getApplicationContext();
-        apiPool.execute(new Runnable() {
-            public void run() {
-                try {
-                    List<GitHubApi.Repo> list;
-                    int total = -1;
-                    if (mode == MODE_SEARCH) {
-                        GitHubApi.SearchResult sr = GitHubApi.searchRepos(appCtx, query, page);
-                        list = sr.repos;
-                        total = sr.totalCount;
-                    } else if (mode == MODE_STARRED) {
-                        list = GitHubApi.listStarred(appCtx, login, page);
-                    } else {
-                        list = GitHubApi.listOwned(appCtx, login, page);
-                    }
-                    final List<GitHubApi.Repo> flist = list;
-                    final int ftotal = total;
-                    ui.post(new Runnable() {
-                        public void run() {
-                            if (isFinishing() || isDestroyed() || seq != repoReqSeq) return;
-                            repoLoading = false;
-                            repoMode = mode;
-                            repoQuery = query;
-                            repoPage = page;
-                            rowSearchStatus.setVisibility(View.VISIBLE);
-                            tvSearchRefresh.setVisibility(View.VISIBLE);
-                            if (!append) {
-                                llRepoResults.removeAllViews();
-                                repoLoaded = 0;
-                            }
-                            repoLoaded += flist.size();
-                            if (ftotal >= 0) repoTotal = ftotal;
-                            renderRepoList(flist, append);
-
-                            int pageSize = mode == MODE_SEARCH ? 30 : 100;
-                            if (mode == MODE_SEARCH) {
-                                if (repoLoaded == 0 && flist.isEmpty()) {
-                                    tvSearchStatus.setText("无");
-                                    btnRepoMore.setVisibility(View.GONE);
-                                } else {
-                                    tvSearchStatus.setText("搜索结果：共 " + repoTotal
-                                            + " 个仓库（已加载 " + repoLoaded + " 个）");
-                                    btnRepoMore.setVisibility(flist.size() == pageSize ? View.VISIBLE : View.GONE);
-                                }
-                            } else {
-                                String title = mode == MODE_STARRED ? "我 Star 的" : "我创建的";
-                                if (repoLoaded == 0 && flist.isEmpty()) {
-                                    tvSearchStatus.setText("无");
-                                    btnRepoMore.setVisibility(View.GONE);
-                                } else {
-                                    tvSearchStatus.setText(title + " · 已加载 " + repoLoaded + " 个公开仓库");
-                                    btnRepoMore.setVisibility(flist.size() == pageSize ? View.VISIBLE : View.GONE);
-                                }
-                            }
-                            btnRepoMore.setEnabled(true);
-                            btnRepoMore.setText("加载更多");
-                            btnRepoRetry.setVisibility(View.GONE);
-                        }
-                    });
-                } catch (final Exception e) {
-                    final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                    ui.post(new Runnable() {
-                        public void run() {
-                            if (isFinishing() || isDestroyed() || seq != repoReqSeq) return;
-                            repoLoading = false;
-                            if (append) {
-                                btnRepoMore.setEnabled(true);
-                                btnRepoMore.setText("加载更多");
-                                btnRepoMore.setVisibility(View.VISIBLE);
-                                toast("加载失败：" + msg);
-                            } else {
-                                rowSearchStatus.setVisibility(View.VISIBLE);
-                                tvSearchStatus.setText((mode == MODE_SEARCH ? "搜索失败：" : "加载失败：") + msg);
-                                tvSearchRefresh.setVisibility(View.VISIBLE);
-                                btnRepoMore.setVisibility(View.GONE);
-                                btnRepoRetry.setVisibility(View.VISIBLE);
-                            }
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-    private void renderRepoList(List<GitHubApi.Repo> list, boolean append) {
-        LayoutInflater inf = LayoutInflater.from(this);
-        for (int i = 0; i < list.size(); i++) {
-            final GitHubApi.Repo r = list.get(i);
-            View v = inf.inflate(R.layout.item_repo, llRepoResults, false);
-            TextView name = v.findViewById(R.id.tv_repo_name);
-            TextView desc = v.findViewById(R.id.tv_repo_desc);
-            TextView meta = v.findViewById(R.id.tv_repo_meta);
-            name.setText(r.fullName);
-            if (r.description != null && r.description.trim().length() > 0) {
-                desc.setText(r.description.trim());
-                desc.setVisibility(View.VISIBLE);
-            } else {
-                desc.setVisibility(View.GONE);
-            }
-            StringBuilder sb = new StringBuilder();
-            if (r.fork) sb.append("Fork · ");
-            sb.append("★ ").append(Util.countStr(r.stars));
-            if (r.language != null && r.language.length() > 0) sb.append(" · ").append(r.language);
-            String date = Util.shortDate(r.updatedAt);
-            if (date.length() > 0) sb.append(" · 更新 ").append(date);
-            sb.append(" · 点开看 APK");
-            meta.setText(sb.toString());
-            v.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View w) {
-                    showReleaseDialog(r);
-                }
-            });
-            llRepoResults.addView(v);
-        }
-    }
-
-    // ---------------- Release 弹窗（只显示 APK） ----------------
-
-    private void showReleaseDialog(final GitHubApi.Repo repo) {
-        if (releaseDialog != null) {
-            try {
-                releaseDialog.dismiss();
-            } catch (Exception ignored) {
-            }
-            releaseDialog = null;
-        }
-        final int seq = ++releaseDialogSeq;
-        final boolean[] alive = {true};
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_releases, null, false);
-        final Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        d.setContentView(view);
-        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            public void onDismiss(DialogInterface dialog) {
-                alive[0] = false;
-                if (releaseDialog == d) releaseDialog = null;
-            }
-        });
-        TextView title = view.findViewById(R.id.tv_dialog_title);
-        final TextView summary = view.findViewById(R.id.tv_dialog_summary);
-        final TextView status = view.findViewById(R.id.tv_dialog_status);
-        final ProgressBar pb = view.findViewById(R.id.pb_dialog);
-        final View scroll = view.findViewById(R.id.sv_dialog);
-        final LinearLayout ll = view.findViewById(R.id.ll_dialog_releases);
-        final Button retry = view.findViewById(R.id.btn_dialog_retry);
-        title.setText(repo.fullName);
-        summary.setText("只显示 APK 文件（其他类型不显示）");
-        view.findViewById(R.id.tv_dialog_close).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                d.dismiss();
-            }
-        });
-        releaseDialog = d;
-        d.show();
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            WindowManager.LayoutParams lp = w.getAttributes();
-            lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.94);
-            lp.height = (int) (getResources().getDisplayMetrics().heightPixels * 0.86);
-            w.setAttributes(lp);
-        }
-
-        retry.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                loadReleasesForDialog(d, summary, status, pb, scroll, ll, retry, repo, seq, alive);
-            }
-        });
-        loadReleasesForDialog(d, summary, status, pb, scroll, ll, retry, repo, seq, alive);
-    }
-
-    private void loadReleasesForDialog(final Dialog d, final TextView summary, final TextView status,
-                                       final ProgressBar pb, final View scroll, final LinearLayout ll,
-                                       final Button retry, final GitHubApi.Repo repo, final int seq,
-                                       final boolean[] alive) {
-        pb.setVisibility(View.VISIBLE);
-        scroll.setVisibility(View.GONE);
-        retry.setVisibility(View.GONE);
-        ll.removeAllViews();
-        status.setVisibility(View.VISIBLE);
-        status.setText("正在读取 Release（只显示 APK）…");
-        summary.setText("只显示 APK 文件（其他类型不显示）");
-        final Context appCtx = getApplicationContext();
-        apiPool.execute(new Runnable() {
-            public void run() {
-                try {
-                    final List<GitHubApi.Release> releases =
-                            GitHubApi.listAllReleases(appCtx, repo.owner, repo.name);
-                    ui.post(new Runnable() {
-                        public void run() {
-                            if (isFinishing() || isDestroyed() || !alive[0] || seq != releaseDialogSeq) return;
-                            pb.setVisibility(View.GONE);
-                            if (releases.isEmpty()) {
-                                status.setVisibility(View.VISIBLE);
-                                status.setText("该仓库没有 Release");
-                                summary.setText("只显示 APK 文件（其他类型不显示）");
-                                scroll.setVisibility(View.GONE);
-                                retry.setVisibility(View.GONE);
-                                return;
-                            }
-                            int apkCount = renderReleasesDialog(ll, d, repo, releases);
-                            summary.setText("共 " + releases.size() + " 个版本 · " + apkCount
-                                    + " 个 APK 文件（最新版本在最前）");
-                            status.setVisibility(View.GONE);
-                            pb.setVisibility(View.GONE);
-                            scroll.setVisibility(View.VISIBLE);
-                            retry.setVisibility(View.GONE);
-                        }
-                    });
-                } catch (final Exception e) {
-                    final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                    ui.post(new Runnable() {
-                        public void run() {
-                            if (isFinishing() || isDestroyed() || !alive[0] || seq != releaseDialogSeq) return;
-                            pb.setVisibility(View.GONE);
-                            scroll.setVisibility(View.GONE);
-                            status.setVisibility(View.VISIBLE);
-                            status.setText("Release 读取失败：" + msg);
-                            retry.setVisibility(View.VISIBLE);
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-    private int renderReleasesDialog(LinearLayout ll, final Dialog dialog, final GitHubApi.Repo repo,
-                                     List<GitHubApi.Release> releases) {
-        LayoutInflater inf = LayoutInflater.from(this);
-        int totalApk = 0;
-        for (int i = 0; i < releases.size(); i++) {
-            final GitHubApi.Release rel = releases.get(i);
-            View rv = inf.inflate(R.layout.item_release, ll, false);
-            TextView title = rv.findViewById(R.id.tv_release_title);
-            TextView meta = rv.findViewById(R.id.tv_release_meta);
-            LinearLayout llAssets = rv.findViewById(R.id.ll_assets);
-
-            String tag = rel.tagName == null ? "" : rel.tagName.trim();
-            String nm = rel.name == null ? "" : rel.name.trim();
-            String version = tag.length() > 0 ? tag : (nm.length() > 0 ? nm : "未命名版本");
-            title.setText(version);
-
-            List<GitHubApi.Asset> apkAssets = new ArrayList<GitHubApi.Asset>();
-            for (int j = 0; j < rel.assets.size(); j++) {
-                GitHubApi.Asset a = rel.assets.get(j);
-                if (a.name != null && a.name.toLowerCase(Locale.US).endsWith(".apk")) {
-                    apkAssets.add(a);
-                }
-            }
-            totalApk += apkAssets.size();
-
-            StringBuilder sb = new StringBuilder();
-            if (nm.length() > 0 && !nm.equals(tag)) sb.append(nm).append(" · ");
-            String date = Util.shortDate(rel.publishedAt);
-            if (date.length() > 0) sb.append(date).append(" · ");
-            if (rel.prerelease) sb.append("预发布 · ");
-            sb.append(apkAssets.size()).append(" 个 APK");
-            meta.setText(sb.toString());
-
-            if (apkAssets.isEmpty()) {
-                TextView none = new TextView(this);
-                none.setText("该版本没有 APK 文件");
-                none.setTextColor(Util.color(this, R.attr.tSub));
-                none.setTextSize(11);
-                none.setPadding(0, dp(6), 0, 0);
-                llAssets.addView(none);
-            } else {
-                for (int j = 0; j < apkAssets.size(); j++) {
-                    final GitHubApi.Asset a = apkAssets.get(j);
-                    View av = inf.inflate(R.layout.item_asset, llAssets, false);
-                    TextView an = av.findViewById(R.id.tv_asset_name);
-                    TextView as = av.findViewById(R.id.tv_asset_size);
-                    an.setText(a.name);
-                    as.setText(Util.prettySize(a.size));
-                    av.setOnClickListener(new View.OnClickListener() {
-                        public void onClick(View w) {
-                            startAssetDownload(dialog, repo, rel, a);
-                        }
-                    });
-                    llAssets.addView(av);
-                }
-            }
-            ll.addView(rv);
-        }
-        return totalApk;
-    }
-
-    private void startAssetDownload(Dialog dialog, GitHubApi.Repo repo, GitHubApi.Release rel, GitHubApi.Asset a) {
-        String url = a.downloadUrl;
-        LinkTarget t = LinkTarget.parse(url);
-        if (t == null) {
-            String fallback = "https://github.com/" + repo.owner + "/" + repo.name
-                    + "/releases/download/" + Uri.encode(rel.tagName == null ? "" : rel.tagName, "/")
-                    + "/" + Uri.encode(a.name);
-            t = LinkTarget.parse(fallback);
-        }
-        if (t == null) {
-            toast("无法识别这个 APK 的下载链接");
-            return;
-        }
-        if (!Prefs.hasDir(this)) {
-            if (dialog != null) dialog.dismiss();
-            pendingTarget = t;
-            showNeedDirDialog();
-            return;
-        }
-        startTask(t);
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     // ---------------- 下载任务 UI ----------------

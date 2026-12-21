@@ -2,6 +2,8 @@ package com.skyler.repofetch;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -9,6 +11,8 @@ import android.util.Base64;
 import java.security.Key;
 import java.security.KeyStore;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -28,6 +32,65 @@ public class TokenStore {
     private static final String K_SCOPES = "scopes";
     private static final String K_TIME = "saved_at";
     private static final String ALIAS = "repofetch_token_key";
+
+    public interface Listener {
+        void onTokenMigrated(String login);
+    }
+
+    private static boolean migrating = false;
+    private static final List<Listener> migratingListeners = new ArrayList<Listener>();
+
+    /**
+     * 兼容 1.2 及以前明文存在 cfg.token 里的旧 Token：
+     * 不删除旧值，先验证并迁移到 TokenStore 加密保存；成功后移除 cfg 里的明文。
+     * 网络失败或旧 Token 无效时保留旧值，下次再试，绝不主动清除。
+     */
+    public static void migrateLegacy(final Context c, Listener listener) {
+        final Context app = c.getApplicationContext();
+        final SharedPreferences cfg = app.getSharedPreferences("cfg", Context.MODE_PRIVATE);
+        if (hasToken(app)) {
+            if (cfg.contains("token")) cfg.edit().remove("token").apply();
+            return;
+        }
+        final String legacy = cfg.getString("token", "");
+        if (legacy == null || legacy.trim().length() == 0) return;
+        final String tok = legacy.trim();
+        synchronized (TokenStore.class) {
+            if (listener != null) migratingListeners.add(listener);
+            if (migrating) return;
+            migrating = true;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                String login = null;
+                try {
+                    GitHubApi.UserInfo u = GitHubApi.verifyToken(app, tok);
+                    if (!hasToken(app)) save(app, tok, u.login, u.scopes);
+                    cfg.edit().remove("token").apply();
+                    login = u.login;
+                } catch (Exception ignored) {
+                    // 保留旧值，不打断也不清除
+                } finally {
+                    final String flogin = login;
+                    final List<Listener> copy;
+                    synchronized (TokenStore.class) {
+                        migrating = false;
+                        copy = new ArrayList<Listener>(migratingListeners);
+                        migratingListeners.clear();
+                    }
+                    if (flogin != null && !copy.isEmpty()) {
+                        new Handler(Looper.getMainLooper()).post(new Runnable() {
+                            public void run() {
+                                for (int i = 0; i < copy.size(); i++) {
+                                    copy.get(i).onTokenMigrated(flogin);
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }, "repofetch-token-migrate").start();
+    }
 
     private static SharedPreferences sp(Context c) {
         return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);

@@ -10,6 +10,8 @@
     <color name="darkAccent">#3DDC84</color>
     <color name="darkAccentInk">#08130D</color>
     <color name="darkDanger">#FF5C5C</color>
+    <color name="darkBtnStroke">#4B586B</color>
+    <color name="darkBtnPrimaryLine">#0C7A46</color>
 
     <!-- 浅色 -->
     <color name="lightBg">#F4F6F9</color>
@@ -21,4 +23,6 @@
     <color name="lightAccent">#12A85C</color>
     <color name="lightAccentInk">#FFFFFF</color>
     <color name="lightDanger">#D63127</color>
+    <color name="lightBtnStroke">#AEB8C7</color>
+    <color name="lightBtnPrimaryLine">#0A6E3D</color>
 </resources>

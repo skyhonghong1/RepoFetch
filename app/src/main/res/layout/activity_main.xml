@@ -51,10 +51,10 @@
             android:id="@+id/btn_settings"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:padding="10dp"
+            android:padding="9dp"
             android:src="@drawable/ic_settings"
-            android:tint="?attr/tSub"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:tint="?attr/tText"
+            android:background="@drawable/bg_icon_btn"
             android:contentDescription="@string/settings" />
     </LinearLayout>
 
@@ -145,7 +145,11 @@
                 android:text="下载位置：未选择"
                 android:textColor="?attr/tSub"
                 android:textSize="11sp"
-                android:padding="4dp" />
+                android:background="@drawable/bg_btn_outline_small"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -185,7 +189,7 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- 搜索 GitHub 仓库：关键词搜索 / 我 Star 的 / 我创建的；点仓库弹 Release 弹窗 -->
+    <!-- 搜索 GitHub 仓库入口：移到独立页面 -->
     <LinearLayout
         style="@style/Card"
         android:layout_marginStart="14dp"
@@ -196,123 +200,23 @@
             style="@style/Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="搜索 GitHub 仓库（只显示公开仓库）" />
+            android:text="GitHub 仓库" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="输入关键词直接搜，不用加 repo: 或 /；包含关键词的仓库都会列出，匹配度高的排前面。点仓库只显示它的 APK 文件。"
+            android:text="搜索 GitHub 公开仓库（全范围 / 我 Star 的 / 我创建的），点仓库查看 Release 版本，只显示 APK 文件。"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:layout_marginTop="6dp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="10dp">
-
-            <Button
-                android:id="@+id/btn_starred"
-                style="@style/BtnGhost"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:text="我 Star 的" />
-
-            <Button
-                android:id="@+id/btn_owned"
-                style="@style/BtnGhost"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:text="我创建的" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="8dp">
-
-            <EditText
-                android:id="@+id/et_search"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/bg_input"
-                android:padding="10dp"
-                android:hint="输入关键词，例如 openclaw"
-                android:inputType="text"
-                android:maxLines="1"
-                android:textSize="13sp"
-                android:textColor="?attr/tText"
-                android:textColorHint="?attr/tSub"
-                android:importantForAutofill="no" />
-
-            <Button
-                android:id="@+id/btn_search"
-                style="@style/BtnGhost"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:minWidth="70dp"
-                android:layout_marginStart="8dp"
-                android:text="搜索" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            android:id="@+id/row_search_status">
-
-            <TextView
-                android:id="@+id/tv_search_status"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="?attr/tSub"
-                android:textSize="11sp" />
-
-            <TextView
-                android:id="@+id/tv_search_refresh"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="刷新"
-                android:textColor="?attr/tAccent"
-                android:textSize="11sp"
-                android:padding="4dp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/ll_repo_results"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="4dp" />
-
         <Button
-            android:id="@+id/btn_repo_more"
-            style="@style/BtnGhost"
+            android:id="@+id/btn_search_repo"
+            style="@style/BtnPrimary"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:layout_marginTop="8dp"
-            android:text="加载更多"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btn_repo_retry"
-            style="@style/BtnGhost"
-            android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:layout_marginTop="8dp"
-            android:text="重试"
-            android:visibility="gone" />
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:text="搜索 GitHub 仓库" />
     </LinearLayout>
 
     <!-- 下载任务列表：多任务同时下载，每个 8 线程；未完成无限保留 -->
@@ -364,7 +268,11 @@
             android:text="更改位置"
             android:textColor="?attr/tAccent"
             android:textSize="12sp"
-            android:padding="4dp" />
+            android:background="@drawable/bg_btn_outline_small"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp" />
     </LinearLayout>
 
     <LinearLayout

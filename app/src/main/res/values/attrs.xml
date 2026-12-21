@@ -9,4 +9,6 @@
     <attr name="tAccent" format="color" />
     <attr name="tAccentInk" format="color" />
     <attr name="tDanger" format="color" />
+    <attr name="tBtnStroke" format="color" />
+    <attr name="tBtnPrimaryLine" format="color" />
 </resources>

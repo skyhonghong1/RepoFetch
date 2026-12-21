@@ -49,5 +49,9 @@
         android:text="删除"
         android:textColor="?attr/tDanger"
         android:textSize="12sp"
-        android:padding="8dp" />
+        android:background="@drawable/bg_btn_danger_small"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp" />
 </LinearLayout>

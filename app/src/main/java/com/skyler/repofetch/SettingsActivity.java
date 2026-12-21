@@ -96,12 +96,6 @@ public class SettingsActivity extends Activity {
             }
         });
 
-        cbProxy.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                cfg().edit().putBoolean("proxy_on", isChecked).apply();
-            }
-        });
-
         findViewById(R.id.btn_save_proxy).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 saveProxy();
@@ -172,9 +166,15 @@ public class SettingsActivity extends Activity {
         cbProxy.setChecked(cfg().getBoolean("proxy_on", false));
         etHost.setText(cfg().getString("proxy_host", "127.0.0.1"));
         etPort.setText(cfg().getString("proxy_port", "7890"));
-        // 1.2 及以前把 Token 明文存在 cfg 里且从未验证过；现在统一迁移到 Keystore 加密存储（需重新验证）
-        if (cfg().contains("token")) cfg().edit().remove("token").apply();
         etToken.setText("");
+        // 覆盖更新时保留已保存的 Token；若检测到 1.2 及以前明文旧 Token，自动验证后迁移到加密存储
+        TokenStore.migrateLegacy(this, new TokenStore.Listener() {
+            public void onTokenMigrated(String login) {
+                if (isFinishing() || isDestroyed()) return;
+                updateTokenUi();
+                toast("已保留旧版本保存的 Token：@" + login);
+            }
+        });
     }
 
     @Override
@@ -317,6 +317,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void saveProxy() {
+        final boolean enabled = cbProxy.isChecked();
         String host = etHost.getText().toString().trim();
         String port = etPort.getText().toString().trim();
         int p = 0;
@@ -324,15 +325,24 @@ public class SettingsActivity extends Activity {
             p = Integer.parseInt(port);
         } catch (Exception ignored) {
         }
-        if (host.length() == 0 || p <= 0 || p > 65535) {
+        boolean valid = host.length() > 0 && p > 0 && p <= 65535;
+        if (enabled && !valid) {
             toast("请填写正确的代理地址与端口");
             return;
         }
-        cfg().edit().putString("proxy_host", host)
-                .putString("proxy_port", String.valueOf(p))
-                .putBoolean("proxy_on", cbProxy.isChecked())
-                .apply();
-        toast("代理设置已保存");
+        SharedPreferences.Editor ed = cfg().edit().putBoolean("proxy_on", enabled);
+        if (valid) {
+            ed.putString("proxy_host", host).putString("proxy_port", String.valueOf(p));
+        }
+        ed.apply();
+        String msg = enabled
+                ? "已启用 HTTP 代理：" + host + ":" + p + "\n\n之后的下载、搜索与延迟测试都会走这个代理。"
+                : "已关闭 HTTP 代理，之后的下载、搜索与延迟测试将直连网络。";
+        new AlertDialog.Builder(this)
+                .setTitle("保存成功")
+                .setMessage(msg)
+                .setPositiveButton("确定", null)
+                .show();
     }
 
     private void reloadMirrors() {

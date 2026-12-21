@@ -11,6 +11,8 @@
         <item name="tAccent">@color/darkAccent</item>
         <item name="tAccentInk">@color/darkAccentInk</item>
         <item name="tDanger">@color/darkDanger</item>
+        <item name="tBtnStroke">@color/darkBtnStroke</item>
+        <item name="tBtnPrimaryLine">@color/darkBtnPrimaryLine</item>
         <item name="android:windowBackground">@color/darkBg</item>
         <item name="android:colorAccent">@color/darkAccent</item>
         <item name="android:colorPrimary">@color/darkBg</item>
@@ -34,6 +36,8 @@
         <item name="tAccent">@color/lightAccent</item>
         <item name="tAccentInk">@color/lightAccentInk</item>
         <item name="tDanger">@color/lightDanger</item>
+        <item name="tBtnStroke">@color/lightBtnStroke</item>
+        <item name="tBtnPrimaryLine">@color/lightBtnPrimaryLine</item>
         <item name="android:windowBackground">@color/lightBg</item>
         <item name="android:colorAccent">@color/lightAccent</item>
         <item name="android:colorPrimary">@color/lightBg</item>
