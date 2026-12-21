@@ -3,15 +3,21 @@ package com.skyler.repofetch;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,6 +33,8 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +47,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_DIR_IMPORT = 101;
     private static final int REQ_DIR_CHANGE = 102;
+    private static final String ACTION_INSTALL_RESULT = "com.skyler.repofetch.INSTALL_RESULT";
 
 
     private EditText etUrl;
@@ -73,6 +82,31 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
+        public void onReceive(Context context, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS,
+                    PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent prompt = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (prompt == null) {
+                    toast("无法打开安装界面，请确认系统允许安装未知应用");
+                    return;
+                }
+                prompt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(prompt);
+                } catch (Exception e) {
+                    toast("无法打开安装界面，请确认系统允许安装未知应用");
+                }
+            } else if (status == PackageInstaller.STATUS_SUCCESS) {
+                toast("安装完成");
+            } else {
+                String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                toast("安装失败" + (msg == null || msg.length() == 0 ? "" : "：" + msg));
+            }
+        }
+    };
+
     private final Runnable ticker = new Runnable() {
         public void run() {
             updateTaskRows();
@@ -96,6 +130,12 @@ public class MainActivity extends Activity {
         ThemeUtil.apply(this);
         appliedDark = ThemeUtil.isDark(this);
         setContentView(R.layout.activity_main);
+        IntentFilter installFilter = new IntentFilter(ACTION_INSTALL_RESULT);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(installReceiver, installFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(installReceiver, installFilter);
+        }
         dm = DownloadManager.get(this);
 
         etUrl = findViewById(R.id.et_url);
@@ -196,6 +236,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        try {
+            unregisterReceiver(installReceiver);
+        } catch (Exception ignored) {
+        }
         ui.removeCallbacksAndMessages(null);
         testPool.shutdownNow();
     }
@@ -620,15 +664,81 @@ public class MainActivity extends Activity {
         String name = it.filename == null ? "" : it.filename.toLowerCase(Locale.US);
         boolean apk = name.endsWith(".apk")
                 || "application/vnd.android.package-archive".equals(it.mime);
-        try {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(uri, apk ? "application/vnd.android.package-archive" : it.mime);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Exception e) {
-            toast(apk ? "无法打开安装界面，请确认系统允许安装未知应用"
-                    : "没有能打开该文件的应用，可以点「打开文件夹」用它对应的应用打开");
+        if (!apk) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, it.mime);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                toast("没有能打开该文件的应用，可以点「打开文件夹」用它对应的应用打开");
+            }
+            return;
         }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            toast("请先允许本应用安装未知应用");
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) {
+                }
+            }
+            return;
+        }
+        toast("正在打开安装界面…");
+        installApk(uri);
+    }
+
+    private void installApk(final Uri uri) {
+        new Thread(new Runnable() {
+            public void run() {
+                PackageInstaller.Session session = null;
+                InputStream in = null;
+                OutputStream out = null;
+                try {
+                    PackageInstaller installer = getPackageManager().getPackageInstaller();
+                    PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                            PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                    session = installer.openSession(installer.createSession(params));
+                    in = getContentResolver().openInputStream(uri);
+                    if (in == null) throw new Exception("无法读取安装包");
+                    out = session.openWrite("base.apk", 0, -1);
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                        total += n;
+                    }
+                    if (total == 0) throw new Exception("安装包为空");
+                    session.fsync(out);
+                    out.close();
+                    out = null;
+                    in.close();
+                    in = null;
+                    Intent result = new Intent(ACTION_INSTALL_RESULT).setPackage(getPackageName());
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+                    PendingIntent pending = PendingIntent.getBroadcast(MainActivity.this, 0,
+                            result, flags);
+                    session.commit(pending.getIntentSender());
+                } catch (final Exception e) {
+                    if (out != null) try { out.close(); } catch (Exception ignored) {}
+                    if (in != null) try { in.close(); } catch (Exception ignored) {}
+                    if (session != null) try { session.abandon(); } catch (Exception ignored) {}
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            String msg = e.getMessage();
+                            toast("无法打开安装界面" + (msg == null || msg.length() == 0 ? "" : "：" + msg));
+                        }
+                    });
+                }
+            }
+        }, "repofetch-install").start();
     }
 
     private void openFolder(HistoryStore.Item it) {
