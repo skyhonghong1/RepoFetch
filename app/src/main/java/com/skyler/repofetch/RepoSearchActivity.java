@@ -93,6 +93,7 @@ public class RepoSearchActivity extends Activity {
         dm = DownloadManager.get(this);
 
         etSearch = findViewById(R.id.et_search);
+        Util.bindClear(etSearch, findViewById(R.id.btn_clear_search));
         btnScopeStarred = findViewById(R.id.btn_scope_starred);
         btnScopeOwned = findViewById(R.id.btn_scope_owned);
         btnScopeAll = findViewById(R.id.btn_scope_all);

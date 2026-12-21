@@ -11,6 +11,17 @@
     android:paddingBottom="4dp"
     android:layout_marginBottom="8dp">
 
+    <ImageView
+        android:id="@+id/iv_drag_handle"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginEnd="18dp"
+        android:background="@drawable/bg_icon_btn"
+        android:padding="6dp"
+        android:src="@drawable/ic_drag_handle"
+        android:tint="?attr/tSub"
+        android:contentDescription="长按拖动排序" />
+
     <RadioButton
         android:id="@+id/rb"
         android:layout_width="wrap_content"

@@ -64,6 +64,10 @@ public class MirrorStore {
         public String shortUrl() {
             return prefix.length() == 0 ? "直连" : prefix;
         }
+
+        public boolean isDirect() {
+            return prefix == null || prefix.length() == 0;
+        }
     }
 
     public static SharedPreferences sp(Context c) {
@@ -133,6 +137,30 @@ public class MirrorStore {
         }
         if (ver < VER) sp.edit().putInt(KEY_VER, VER).apply();
 
+        // 直连 GitHub 始终存在且唯一（旧版本被删除过也要补回），保证可与 HTTP 代理绑定。
+        boolean hasDirect = false;
+        boolean fixed = false;
+        List<Mirror> normalized = new ArrayList<Mirror>();
+        for (Mirror m : list) {
+            if (m == null) { fixed = true; continue; }
+            if (m.isDirect()) {
+                if (hasDirect) { fixed = true; continue; }
+                hasDirect = true;
+                m.name = "直连 GitHub";
+                m.prefix = "";
+                m.kind = KIND_PREFIX;
+            }
+            normalized.add(m);
+        }
+        if (!hasDirect) {
+            normalized.add(new Mirror("直连 GitHub", ""));
+            fixed = true;
+        }
+        if (fixed) {
+            list = normalized;
+            save(c, list);
+        }
+
         String sel = sp.getString(KEY_SEL, null);
         boolean found = false;
         for (Mirror m : list) {
@@ -181,7 +209,7 @@ public class MirrorStore {
     public static String apply(Mirror m, String originalUrl) {
         if (originalUrl == null || originalUrl.length() == 0) return originalUrl;
         boolean signed = originalUrl.startsWith("https://release-assets.githubusercontent.com/");
-        if (signed || m == null || m.prefix == null || m.prefix.length() == 0) return originalUrl;
+        if (signed || m == null || m.isDirect()) return originalUrl;
         if (m.kind == KIND_DAO) return m.prefix + stripScheme(originalUrl);
         return m.prefix + originalUrl;
     }

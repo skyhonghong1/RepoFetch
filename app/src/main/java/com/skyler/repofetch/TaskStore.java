@@ -53,8 +53,8 @@ public class TaskStore {
                     t.segDone = readLongs(o.optJSONArray("segDone"));
                     if (t.id.length() == 0 || t.url.length() == 0) continue;
                     if (t.fileName.length() == 0) t.fileName = "release-asset.bin";
-                    // 上次还在下载中的任务，重开后恢复为“已暂停”，不自动开跑
-                    if (DownloadManager.RUNNING.equals(t.status) || !DownloadManager.FAILED.equals(t.status)) {
+                    // 上次还在下载中的任务，重开后恢复为“已暂停”，不自动开跑；失败任务保留失败状态供重试
+                    if (!DownloadManager.FAILED.equals(t.status)) {
                         t.status = DownloadManager.PAUSED;
                     }
                     list.add(t);

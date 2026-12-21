@@ -15,6 +15,7 @@ public class HistoryStore {
     private static final String PREF = "history";
     private static final String KEY = "items";
     private static final int MAX = 120;
+    private static final Object LOCK = new Object();
 
     public static class Item {
         public String filename = "";
@@ -33,6 +34,12 @@ public class HistoryStore {
     }
 
     public static List<Item> load(Context c) {
+        synchronized (LOCK) {
+            return loadLocked(c);
+        }
+    }
+
+    private static List<Item> loadLocked(Context c) {
         List<Item> list = new ArrayList<Item>();
         try {
             JSONArray a = new JSONArray(sp(c).getString(KEY, "[]"));
@@ -56,7 +63,7 @@ public class HistoryStore {
         return list;
     }
 
-    private static void save(Context c, List<Item> list) {
+    private static void saveLocked(Context c, List<Item> list) {
         JSONArray a = new JSONArray();
         for (Item it : list) {
             try {
@@ -78,17 +85,21 @@ public class HistoryStore {
     }
 
     public static void add(Context c, Item item) {
-        List<Item> list = load(c);
-        list.add(0, item);
-        while (list.size() > MAX) list.remove(list.size() - 1);
-        save(c, list);
+        synchronized (LOCK) {
+            List<Item> list = loadLocked(c);
+            list.add(0, item);
+            while (list.size() > MAX) list.remove(list.size() - 1);
+            saveLocked(c, list);
+        }
     }
 
     public static void removeUri(Context c, String uri) {
-        List<Item> list = load(c);
-        for (int i = list.size() - 1; i >= 0; i--) {
-            if (list.get(i).uri.equals(uri)) list.remove(i);
+        synchronized (LOCK) {
+            List<Item> list = loadLocked(c);
+            for (int i = list.size() - 1; i >= 0; i--) {
+                if (list.get(i).uri.equals(uri)) list.remove(i);
+            }
+            saveLocked(c, list);
         }
-        save(c, list);
     }
 }

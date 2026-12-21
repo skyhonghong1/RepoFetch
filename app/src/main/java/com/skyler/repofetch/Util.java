@@ -4,6 +4,8 @@ import android.content.Context;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.TypedValue;
+import android.view.View;
+import android.widget.EditText;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -12,6 +14,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Util {
+
+    /** 输入框右侧「删除」按钮：点击清空对应输入框。 */
+    public static void bindClear(final EditText et, View clearBtn) {
+        if (et == null || clearBtn == null) return;
+        clearBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                et.setText("");
+                et.setSelection(0);
+            }
+        });
+    }
 
     public static String prettySize(long bytes) {
         if (bytes < 1024) return bytes + " B";
@@ -52,7 +65,7 @@ public class Util {
     public static int color(Context c, int attr) {
         TypedValue tv = new TypedValue();
         if (c.getTheme().resolveAttribute(attr, tv, true)) {
-            if (tv.resourceId != 0) return c.getResources().getColor(tv.resourceId);
+            if (tv.resourceId != 0) return c.getColor(tv.resourceId);
             return tv.data;
         }
         return 0xFF888888;
@@ -83,46 +96,6 @@ public class Util {
         int cut = r.indexOf(';');
         if (cut >= 0) r = r.substring(0, cut).trim();
         return r;
-    }
-
-    /** 仓库地址/简写解析：支持 owner/repo、github.com/owner/repo、https://github.com/owner/repo/...。 */
-    public static String[] parseRepoRef(String text) {
-        if (text == null) return null;
-        String s = text.trim();
-        if (s.length() == 0) return null;
-        int sp = s.indexOf(' ');
-        if (sp > 0) s = s.substring(0, sp);
-        String lower = s.toLowerCase(Locale.US);
-        String[] prefixes = {"https://github.com/", "http://github.com/",
-                "https://www.github.com/", "http://www.github.com/",
-                "github.com/", "www.github.com/"};
-        for (String p : prefixes) {
-            if (lower.startsWith(p)) {
-                s = s.substring(p.length());
-                break;
-            }
-        }
-        int cut = s.length();
-        int q = s.indexOf('?');
-        if (q >= 0 && q < cut) cut = q;
-        int hash = s.indexOf('#');
-        if (hash >= 0 && hash < cut) cut = hash;
-        s = s.substring(0, cut);
-        String[] parts = s.split("/");
-        java.util.List<String> seg = new java.util.ArrayList<String>();
-        for (String part : parts) {
-            if (part != null && part.length() > 0) seg.add(part);
-        }
-        if (seg.size() < 2) return null;
-        String owner = seg.get(0);
-        String repo = seg.get(1);
-        if (repo.toLowerCase(Locale.US).endsWith(".git")) repo = repo.substring(0, repo.length() - 4);
-        String ok = "[A-Za-z0-9_.\\-]+";
-        if (!owner.matches(ok) || !repo.matches(ok) || owner.equals(".") || owner.equals("..")
-                || repo.equals(".") || repo.equals("..")) {
-            return null;
-        }
-        return new String[]{owner, repo};
     }
 
     /** ISO 时间取日期部分，例如 2026-12-20T10:00:00Z → 2026-12-20。 */

@@ -2,19 +2,24 @@ package com.skyler.repofetch;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Point;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.DragEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -46,6 +51,38 @@ public class SettingsActivity extends Activity {
     private final ExecutorService tokenPool = Executors.newSingleThreadExecutor();
     private boolean testing;
     private boolean themeReady;
+    private ExecutorService testBatch;
+    private int dragIndex = -1;
+    private int dragStartIndex = -1;
+    private View dragRow;
+    private float dragTouchX;
+    private float dragTouchY;
+
+    private static class MirrorDragInfo {
+    }
+
+    /** 拖动阴影保持按住手柄时的位置，跟手移动，不瞬移。 */
+    private static class RowDragShadowBuilder extends View.DragShadowBuilder {
+        private final float touchX;
+        private final float touchY;
+
+        RowDragShadowBuilder(View view, float touchX, float touchY) {
+            super(view);
+            this.touchX = touchX;
+            this.touchY = touchY;
+        }
+
+        @Override
+        public void onProvideShadowMetrics(Point shadowSize, Point shadowTouchPoint) {
+            View v = getView();
+            int w = Math.max(1, v.getWidth());
+            int h = Math.max(1, v.getHeight());
+            shadowSize.set(w, h);
+            int x = (int) Math.max(0, Math.min(w, touchX));
+            int y = (int) Math.max(0, Math.min(h, touchY));
+            shadowTouchPoint.set(x, y);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,6 +108,11 @@ public class SettingsActivity extends Activity {
         rbDark = findViewById(R.id.rb_theme_dark);
         rbLight = findViewById(R.id.rb_theme_light);
         btnTestAll = findViewById(R.id.btn_test_all);
+
+        Util.bindClear(etName, findViewById(R.id.btn_clear_mirror_name));
+        Util.bindClear(etPrefix, findViewById(R.id.btn_clear_mirror_prefix));
+        Util.bindClear(etToken, findViewById(R.id.btn_clear_token_input));
+        setupMirrorDrag();
 
         findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -181,6 +223,8 @@ public class SettingsActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         tokenPool.shutdownNow();
+        if (testBatch != null) testBatch.shutdownNow();
+        ui.removeCallbacksAndMessages(null);
     }
 
     private void verifyAndSaveToken() {
@@ -336,13 +380,76 @@ public class SettingsActivity extends Activity {
         }
         ed.apply();
         String msg = enabled
-                ? "已启用 HTTP 代理：" + host + ":" + p + "\n\n之后的下载、搜索与延迟测试都会走这个代理。"
-                : "已关闭 HTTP 代理，之后的下载、搜索与延迟测试将直连网络。";
+                ? "已启用 HTTP 代理：" + host + ":" + p
+                + "\n\nHTTP 代理只作用于「直连 GitHub」（含 GitHub API 与直连签名链接）；其他镜像源始终直连网络，不受代理影响。"
+                : "已关闭 HTTP 代理，直连 GitHub 将直接连接网络；其他镜像源不受影响。";
         new AlertDialog.Builder(this)
                 .setTitle("保存成功")
                 .setMessage(msg)
                 .setPositiveButton("确定", null)
                 .show();
+    }
+
+    private void setupMirrorDrag() {
+        llMirrors.setOnDragListener(new View.OnDragListener() {
+            public boolean onDrag(View v, DragEvent event) {
+                switch (event.getAction()) {
+                    case DragEvent.ACTION_DRAG_STARTED:
+                        return event.getLocalState() instanceof MirrorDragInfo;
+                    case DragEvent.ACTION_DRAG_ENTERED:
+                        return dragRow != null;
+                    case DragEvent.ACTION_DRAG_LOCATION:
+                        if (dragRow != null) moveDraggedRow(event.getY());
+                        return true;
+                    case DragEvent.ACTION_DROP:
+                        return dragRow != null;
+                    case DragEvent.ACTION_DRAG_ENDED:
+                        finishDrag();
+                        return true;
+                    default:
+                        return dragRow != null;
+                }
+            }
+        });
+    }
+
+    private void moveDraggedRow(float y) {
+        if (dragRow == null || rows.size() <= 1) return;
+        int rowH = dragRow.getHeight();
+        int margin = 0;
+        ViewGroup.LayoutParams lp = dragRow.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            margin = ((ViewGroup.MarginLayoutParams) lp).bottomMargin;
+        }
+        float stride = rowH + margin;
+        if (stride <= 0f) return;
+        int target = (int) (y / stride);
+        if (target < 0) target = 0;
+        if (target >= rows.size()) target = rows.size() - 1;
+        if (target == dragIndex) return;
+
+        MirrorStore.Mirror movedMirror = mirrors.remove(dragIndex);
+        mirrors.add(target, movedMirror);
+        View movedRow = rows.remove(dragIndex);
+        rows.add(target, movedRow);
+        llMirrors.removeView(movedRow);
+        llMirrors.addView(movedRow, target);
+        dragIndex = target;
+    }
+
+    private void finishDrag() {
+        if (dragRow == null) return;
+        View row = dragRow;
+        int start = dragStartIndex;
+        int end = dragIndex;
+        row.setAlpha(1f);
+        dragRow = null;
+        dragIndex = -1;
+        dragStartIndex = -1;
+        if (start >= 0 && end >= 0 && start != end) {
+            MirrorStore.save(SettingsActivity.this, mirrors);
+            toast("镜像顺序已保存");
+        }
     }
 
     private void reloadMirrors() {
@@ -353,11 +460,13 @@ public class SettingsActivity extends Activity {
         String sel = MirrorStore.selected(this);
         for (int i = 0; i < mirrors.size(); i++) {
             final MirrorStore.Mirror m = mirrors.get(i);
-            View row = getLayoutInflater().inflate(R.layout.item_mirror, llMirrors, false);
+            final View row = getLayoutInflater().inflate(R.layout.item_mirror, llMirrors, false);
+            row.setTag(m.prefix);
             TextView name = row.findViewById(R.id.tv_name);
             TextView prefix = row.findViewById(R.id.tv_prefix);
             RadioButton rb = row.findViewById(R.id.rb);
             TextView del = row.findViewById(R.id.tv_del);
+            ImageView handle = row.findViewById(R.id.iv_drag_handle);
 
             name.setText(m.name.length() > 0 ? m.name : m.label());
             prefix.setText(m.desc());
@@ -369,9 +478,45 @@ public class SettingsActivity extends Activity {
                     toast("已切换到 " + (m.name.length() > 0 ? m.name : m.label()));
                 }
             });
-            del.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    confirmDelete(m);
+            if (m.isDirect()) {
+                del.setVisibility(View.GONE);
+            } else {
+                del.setVisibility(View.VISIBLE);
+                del.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        confirmDelete(m);
+                    }
+                });
+            }
+
+            handle.setOnTouchListener(new View.OnTouchListener() {
+                public boolean onTouch(View v, MotionEvent e) {
+                    if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                        int[] loc = new int[2];
+                        row.getLocationOnScreen(loc);
+                        dragTouchX = e.getRawX() - loc[0];
+                        dragTouchY = e.getRawY() - loc[1];
+                    }
+                    return false;
+                }
+            });
+            handle.setOnLongClickListener(new View.OnLongClickListener() {
+                public boolean onLongClick(View v) {
+                    if (testing) {
+                        toast("测速中，暂时不能调整顺序");
+                        return true;
+                    }
+                    int idx = rows.indexOf(row);
+                    if (idx < 0 || rows.size() <= 1) return true;
+                    dragIndex = idx;
+                    dragStartIndex = idx;
+                    dragRow = row;
+                    row.setAlpha(0.25f);
+                    MirrorDragInfo info = new MirrorDragInfo();
+                    ClipData data = ClipData.newPlainText("mirror_order", "move");
+                    v.startDragAndDrop(data,
+                            new RowDragShadowBuilder(row, dragTouchX, dragTouchY), info, 0);
+                    return true;
                 }
             });
 
@@ -381,6 +526,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void confirmDelete(final MirrorStore.Mirror m) {
+        if (m.isDirect()) {
+            toast("直连 GitHub 不可删除");
+            return;
+        }
         if (mirrors.size() <= 1) {
             toast("至少保留一个镜像源");
             return;
@@ -394,11 +543,12 @@ public class SettingsActivity extends Activity {
                         List<MirrorStore.Mirror> list = MirrorStore.load(SettingsActivity.this);
                         for (int i = list.size() - 1; i >= 0; i--) {
                             MirrorStore.Mirror x = list.get(i);
-                            if (x.prefix.equals(m.prefix) && x.kind == m.kind) list.remove(i);
+                            if (!x.isDirect() && x.prefix.equals(m.prefix) && x.kind == m.kind) list.remove(i);
                         }
                         MirrorStore.save(SettingsActivity.this, list);
                         if (MirrorStore.selected(SettingsActivity.this).equals(m.prefix)) {
-                            MirrorStore.setSelected(SettingsActivity.this, list.get(0).prefix);
+                            List<MirrorStore.Mirror> after = MirrorStore.load(SettingsActivity.this);
+                            if (!after.isEmpty()) MirrorStore.setSelected(SettingsActivity.this, after.get(0).prefix);
                         }
                         reloadMirrors();
                     }
@@ -416,7 +566,7 @@ public class SettingsActivity extends Activity {
         if (name.length() == 0) name = prefix.length() == 0 ? "直连 GitHub" : prefix;
         List<MirrorStore.Mirror> list = MirrorStore.load(this);
         for (MirrorStore.Mirror m : list) {
-            if (m.kind == MirrorStore.KIND_PREFIX && m.prefix.equals(prefix)) {
+            if (m.prefix.equals(prefix)) {
                 toast("该镜像已存在");
                 return;
             }
@@ -450,7 +600,8 @@ public class SettingsActivity extends Activity {
         final int[] okCount = {0};
         final java.util.concurrent.atomic.AtomicInteger left =
                 new java.util.concurrent.atomic.AtomicInteger(n);
-        final ExecutorService batch = Executors.newFixedThreadPool(Math.min(8, Math.max(1, n)));
+        final ExecutorService batch = Executors.newFixedThreadPool(Math.max(1, n));
+        testBatch = batch;
 
         for (int i = 0; i < n; i++) {
             final MirrorStore.Mirror m = snapshot.get(i);
@@ -458,7 +609,7 @@ public class SettingsActivity extends Activity {
             batch.execute(new Runnable() {
                 public void run() {
                     final String nm = m.name.length() > 0 ? m.name : m.label();
-                    final long ms = Net.latency(SettingsActivity.this, MirrorStore.probeUrl(m));
+                    final long ms = Net.latencyForMirror(SettingsActivity.this, m);
                     synchronized (lock) {
                         if (ms >= 0) {
                             okCount[0]++;
@@ -470,6 +621,7 @@ public class SettingsActivity extends Activity {
                     }
                     ui.post(new Runnable() {
                         public void run() {
+                            if (isFinishing() || isDestroyed()) return;
                             if (ms < 0) {
                                 setRowStatus(index, snapshot, "连接失败",
                                         Util.color(SettingsActivity.this, R.attr.tDanger));
@@ -481,7 +633,7 @@ public class SettingsActivity extends Activity {
                                 String summary;
                                 synchronized (lock) {
                                     if (bestName[0] == null) {
-                                        summary = "全部镜像不可用，检查网络或尝试开启代理";
+                                        summary = "全部镜像不可用，请检查网络（HTTP 代理只影响直连 GitHub）";
                                     } else {
                                         summary = "最快：" + bestName[0] + " · " + best[0]
                                                 + " ms（" + okCount[0] + "/" + n + " 个可用，已同时测试）";
@@ -492,6 +644,7 @@ public class SettingsActivity extends Activity {
                                 btnTestAll.setText("同时测试全部延迟");
                                 testing = false;
                                 batch.shutdown();
+                                if (testBatch == batch) testBatch = null;
                             }
                         }
                     });
@@ -501,10 +654,19 @@ public class SettingsActivity extends Activity {
     }
 
     private void setRowStatus(int index, List<MirrorStore.Mirror> snapshot, String text, int color) {
-        if (index < 0 || index >= rows.size()) return;
-        View row = rows.get(index);
+        if (index < 0 || index >= snapshot.size()) return;
+        MirrorStore.Mirror target = snapshot.get(index);
+        View row = null;
+        for (View r : rows) {
+            Object tag = r.getTag();
+            if (tag instanceof String && tag.equals(target.prefix)) {
+                row = r;
+                break;
+            }
+        }
+        if (row == null) return;
         TextView prefix = row.findViewById(R.id.tv_prefix);
-        prefix.setText(snapshot.get(index).shortUrl() + "  ·  " + text);
+        prefix.setText(target.shortUrl() + "  ·  " + text);
         prefix.setTextColor(color);
     }
 

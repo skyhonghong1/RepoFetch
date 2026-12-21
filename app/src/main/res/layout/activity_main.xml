@@ -71,20 +71,48 @@
             android:layout_height="wrap_content"
             android:text="Release 资源链接" />
 
-        <EditText
-            android:id="@+id/et_url"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_input"
-            android:padding="12dp"
-            android:hint="https://github.com/owner/repo/releases/download/…"
-            android:inputType="textUri"
-            android:maxLines="3"
-            android:textSize="14sp"
-            android:textColor="?attr/tText"
-            android:textColorHint="?attr/tSub"
-            android:importantForAutofill="no" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <EditText
+                android:id="@+id/et_url"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:paddingStart="12dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:hint="github.com/…/releases/download/…"
+                android:inputType="textUri"
+                android:maxLines="3"
+                android:textSize="14sp"
+                android:textColor="?attr/tText"
+                android:textColorHint="?attr/tSub"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/btn_clear_url"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_btn_danger_small"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="删除"
+                android:textColor="?attr/tDanger"
+                android:textSize="12sp"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"

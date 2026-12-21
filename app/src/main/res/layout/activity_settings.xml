@@ -157,7 +157,7 @@
                 style="@style/Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="镜像源（选中项为当前使用，可同时批量测速）" />
+                android:text="镜像源（长按左侧手柄拖动排序；直连不可删除，启用代理时仅直连走 HTTP 代理）" />
 
             <LinearLayout
                 android:id="@+id/ll_mirrors"
@@ -165,15 +165,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:layout_marginTop="10dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="默认只保留通用源：gh-proxy.org、gh-proxy.com、githubproxy.cc、ghproxy.net、DaoCloud（去掉 https:// 拼接）和直连 GitHub。已移除阿里云、清华、中科大的收录制镜像（只收录热门项目，未收录会 404）。镜像失败后不会自动回退直连或自动重试，需要手动切换镜像后点「重试」。"
-                android:textColor="?attr/tSub"
-                android:textSize="11sp"
-                android:layout_marginTop="4dp"
-                android:layout_marginBottom="8dp" />
 
             <Button
                 android:id="@+id/btn_test_all"
@@ -203,33 +194,89 @@
                 android:layout_height="wrap_content"
                 android:text="添加镜像源" />
 
-            <EditText
-                android:id="@+id/et_name"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_input"
-                android:padding="10dp"
-                android:hint="名称，如 我的加速"
-                android:inputType="text"
-                android:textSize="13sp"
-                android:textColor="?attr/tText"
-                android:textColorHint="?attr/tSub"
-                android:importantForAutofill="no" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <EditText
-                android:id="@+id/et_prefix"
+                <EditText
+                    android:id="@+id/et_name"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="4dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:hint="名称，如 我的加速"
+                    android:inputType="text"
+                    android:textSize="13sp"
+                    android:textColor="?attr/tText"
+                    android:textColorHint="?attr/tSub"
+                    android:importantForAutofill="no" />
+
+                <TextView
+                    android:id="@+id/btn_clear_mirror_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_danger_small"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="删除"
+                    android:textColor="?attr/tDanger"
+                    android:textSize="12sp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_input"
-                android:padding="10dp"
-                android:hint="前缀，如 https://ghproxy.net/"
-                android:inputType="textUri"
-                android:textSize="13sp"
-                android:textColor="?attr/tText"
-                android:textColorHint="?attr/tSub"
-                android:importantForAutofill="no" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <EditText
+                    android:id="@+id/et_prefix"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="4dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:hint="前缀，如 https://ghproxy.net/"
+                    android:inputType="textUri"
+                    android:textSize="13sp"
+                    android:textColor="?attr/tText"
+                    android:textColorHint="?attr/tSub"
+                    android:importantForAutofill="no" />
+
+                <TextView
+                    android:id="@+id/btn_clear_mirror_prefix"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_danger_small"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="删除"
+                    android:textColor="?attr/tDanger"
+                    android:textSize="12sp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/btn_add"
@@ -264,7 +311,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="启用 HTTP 代理"
+                android:text="启用 HTTP 代理（仅作用于直连 GitHub）"
                 android:textColor="?attr/tText"
                 android:textSize="14sp"
                 android:buttonTint="?attr/tAccent" />
@@ -316,7 +363,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="修改「启用 HTTP 代理」勾选或地址/端口后，必须点「保存代理设置」才会生效；未保存的改动不会影响下载、搜索或上方延迟测试。"
+                android:text="修改后必须点「保存代理设置」才生效。HTTP 代理只作用于「直连 GitHub」（含 GitHub API 与直连签名链接），其他镜像源始终不走 HTTP 代理。"
                 android:textColor="?attr/tSub"
                 android:textSize="11sp"
                 android:layout_marginTop="8dp" />
@@ -342,19 +389,47 @@
                 android:textColor="?attr/tSub"
                 android:textSize="12sp" />
 
-            <EditText
-                android:id="@+id/et_token"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_input"
-                android:padding="10dp"
-                android:hint="粘贴 Classic Token（ghp_…），新 Token 所有权限都不勾"
-                android:inputType="textPassword"
-                android:textSize="13sp"
-                android:textColor="?attr/tText"
-                android:textColorHint="?attr/tSub"
-                android:importantForAutofill="no" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <EditText
+                    android:id="@+id/et_token"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="4dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:hint="粘贴 Classic Token（ghp_…）"
+                    android:inputType="textPassword"
+                    android:textSize="13sp"
+                    android:textColor="?attr/tText"
+                    android:textColorHint="?attr/tSub"
+                    android:importantForAutofill="no" />
+
+                <TextView
+                    android:id="@+id/btn_clear_token_input"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_danger_small"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="删除"
+                    android:textColor="?attr/tDanger"
+                    android:textSize="12sp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -381,20 +456,13 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Token 只保存在本机（Keystore 加密），只发送给 api.github.com：用于搜索公开仓库、读取你 Star 的公开仓库和你创建的公开仓库，并提升 API 查询额度（带 Token 5000 次/小时，匿名 60 次/小时）；绝不会发给任何镜像站。\n\n推荐用 Classic Token 且所有权限都不勾：只能读取公开信息，私有仓库读不到也不会显示（App 也会再次过滤私有仓库）。带 repo 权限的 Token 也能用，但会提示风险，建议换掉。"
-                android:textColor="?attr/tSub"
-                android:textSize="11sp"
-                android:layout_marginTop="8dp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tv_about"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="安卓GitHub下载 1.4 · 仅支持 Android"
+            android:text="安卓GitHub下载 1.5 · 仅支持 Android"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:gravity="center"

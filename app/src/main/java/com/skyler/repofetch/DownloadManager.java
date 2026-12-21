@@ -13,6 +13,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -143,14 +144,16 @@ public class DownloadManager {
     private class Runtime {
         final String taskId;
         final int gen;
+        final Proxy proxy;
         final AtomicBoolean stop = new AtomicBoolean(false);
         final AtomicReference<String> error = new AtomicReference<String>();
         final List<Thread> threads = Collections.synchronizedList(new ArrayList<Thread>());
         final List<HttpURLConnection> conns = Collections.synchronizedList(new ArrayList<HttpURLConnection>());
 
-        Runtime(String taskId, int gen) {
+        Runtime(String taskId, int gen, Proxy proxy) {
             this.taskId = taskId;
             this.gen = gen;
+            this.proxy = proxy;
         }
 
         boolean shouldStop() {
@@ -208,7 +211,7 @@ public class DownloadManager {
         HttpURLConnection openGet(String url, String range) throws Exception {
             String cur = url;
             for (int i = 0; i < 8; i++) {
-                HttpURLConnection c = Net.open(cur, Net.proxy(app), 30000);
+                HttpURLConnection c = Net.open(cur, proxy, 30000);
                 c.setInstanceFollowRedirects(false);
                 c.setRequestProperty("Accept-Encoding", "identity");
                 if (range != null && range.length() > 0) c.setRequestProperty("Range", range);
@@ -444,14 +447,16 @@ public class DownloadManager {
             t = findLocked(id);
             if (t == null || t.generation != gen || !RUNNING.equals(t.status)) return;
         }
-        final Runtime rt = new Runtime(id, gen);
+        final String downloadUrl = MirrorStore.apply(mirror, t.url);
+        // HTTP 代理只绑定直连：选中「直连 GitHub」或签名直链时走代理；任何镜像前缀源都不走代理。
+        final boolean direct = mirror == null || mirror.isDirect() || downloadUrl.equals(t.url);
+        final Runtime rt = new Runtime(id, gen, direct ? Net.proxy(app) : Proxy.NO_PROXY);
         synchronized (lock) {
             if (t.generation != gen || !RUNNING.equals(t.status)) return;
             runtimes.put(id, rt);
         }
         PartHandle handle = null;
         try {
-            String downloadUrl = MirrorStore.apply(mirror, t.url);
             ProbeInfo p = probe(t, rt, downloadUrl);
             if (rt.shouldStop() || !isCurrent(t, gen)) return;
 

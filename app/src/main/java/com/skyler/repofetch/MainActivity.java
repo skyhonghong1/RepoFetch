@@ -7,20 +7,15 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
-import android.text.Editable;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -35,7 +30,6 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -104,6 +98,7 @@ public class MainActivity extends Activity {
         dm = DownloadManager.get(this);
 
         etUrl = findViewById(R.id.et_url);
+        Util.bindClear(etUrl, findViewById(R.id.btn_clear_url));
         spMirror = findViewById(R.id.sp_mirror);
         tvDirName = findViewById(R.id.tv_dir_name);
         tvDir = findViewById(R.id.tv_dir);
@@ -328,8 +323,10 @@ public class MainActivity extends Activity {
 
     private void updateMirrorHint(MirrorStore.Mirror m) {
         String hint;
-        if (m.prefix.length() == 0) {
-            hint = "直连 github.com";
+        if (m.isDirect()) {
+            hint = Net.proxyEnabled(this)
+                    ? "直连 github.com · 已启用 HTTP 代理（仅直连走代理）"
+                    : "直连 github.com";
         } else if (m.kind == MirrorStore.KIND_DAO) {
             hint = "通用镜像（去掉 https:// 拼接）· 失败后不会自动切换，需手动换源后点重试 · " + m.prefix;
         } else {
@@ -345,7 +342,7 @@ public class MainActivity extends Activity {
         tvMirrorHint.setText("测速中…");
         testPool.execute(new Runnable() {
             public void run() {
-                final long ms = Net.latency(MainActivity.this, MirrorStore.probeUrl(m));
+                final long ms = Net.latencyForMirror(MainActivity.this, m);
                 ui.post(new Runnable() {
                     public void run() {
                         if (isFinishing() || isDestroyed()) return;
