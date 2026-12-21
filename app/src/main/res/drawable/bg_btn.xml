@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="?attr/tAccent" />
-    <corners android:radius="12dp" />
-    <stroke android:width="1.5dp" android:color="?attr/tBtnPrimaryLine" />
-</shape>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/tRipple">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="?attr/tAccentGradStart"
+                android:endColor="?attr/tAccentGradEnd"
+                android:type="linear" />
+            <corners android:radius="16dp" />
+            <stroke android:width="1dp" android:color="?attr/tBtnPrimaryLine" />
+        </shape>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

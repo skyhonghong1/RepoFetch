@@ -3,6 +3,7 @@ package com.skyler.repofetch;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.view.Window;
 
 public class ThemeUtil {
 
@@ -16,5 +17,9 @@ public class ThemeUtil {
 
     public static void apply(Activity a) {
         a.setTheme(isDark(a) ? R.style.AppTheme_Dark : R.style.AppTheme_Light);
+        Window w = a.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new GlassBackdropDrawable(a));
+        }
     }
 }

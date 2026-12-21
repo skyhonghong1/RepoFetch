@@ -4,11 +4,30 @@
     <attr name="tCard" format="color" />
     <attr name="tCard2" format="color" />
     <attr name="tStroke" format="color" />
+    <attr name="tGlassTop" format="color" />
+    <attr name="tGlassBottom" format="color" />
+    <attr name="tGlassBorder" format="color" />
+    <attr name="tInputFill" format="color" />
     <attr name="tText" format="color" />
     <attr name="tSub" format="color" />
     <attr name="tAccent" format="color" />
+    <attr name="tAccent2" format="color" />
+    <attr name="tAccentSoft" format="color" />
     <attr name="tAccentInk" format="color" />
+    <attr name="tAccentGradStart" format="color" />
+    <attr name="tAccentGradEnd" format="color" />
     <attr name="tDanger" format="color" />
+    <attr name="tDangerSoft" format="color" />
     <attr name="tBtnStroke" format="color" />
     <attr name="tBtnPrimaryLine" format="color" />
+    <attr name="tRipple" format="color" />
+    <attr name="tTrack" format="color" />
+    <attr name="tOk" format="color" />
+    <attr name="tWarn" format="color" />
+    <attr name="tSlow" format="color" />
+    <attr name="tGlowBaseTop" format="color" />
+    <attr name="tGlowBaseBottom" format="color" />
+    <attr name="tGlowPink" format="color" />
+    <attr name="tGlowLavender" format="color" />
+    <attr name="tGlowPeach" format="color" />
 </resources>

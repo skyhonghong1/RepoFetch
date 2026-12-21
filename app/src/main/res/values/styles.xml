@@ -6,24 +6,46 @@
         <item name="tCard">@color/darkCard</item>
         <item name="tCard2">@color/darkCard2</item>
         <item name="tStroke">@color/darkStroke</item>
+        <item name="tGlassTop">@color/darkGlassTop</item>
+        <item name="tGlassBottom">@color/darkGlassBottom</item>
+        <item name="tGlassBorder">@color/darkGlassBorder</item>
+        <item name="tInputFill">@color/darkInputFill</item>
         <item name="tText">@color/darkText</item>
         <item name="tSub">@color/darkSub</item>
         <item name="tAccent">@color/darkAccent</item>
+        <item name="tAccent2">@color/darkAccent2</item>
+        <item name="tAccentSoft">@color/darkAccentSoft</item>
         <item name="tAccentInk">@color/darkAccentInk</item>
+        <item name="tAccentGradStart">@color/darkAccentGradStart</item>
+        <item name="tAccentGradEnd">@color/darkAccentGradEnd</item>
         <item name="tDanger">@color/darkDanger</item>
+        <item name="tDangerSoft">@color/darkDangerSoft</item>
         <item name="tBtnStroke">@color/darkBtnStroke</item>
         <item name="tBtnPrimaryLine">@color/darkBtnPrimaryLine</item>
+        <item name="tRipple">@color/darkRipple</item>
+        <item name="tTrack">@color/darkTrack</item>
+        <item name="tOk">@color/darkOk</item>
+        <item name="tWarn">@color/darkWarn</item>
+        <item name="tSlow">@color/darkSlow</item>
+        <item name="tGlowBaseTop">@color/darkGlowBaseTop</item>
+        <item name="tGlowBaseBottom">@color/darkGlowBaseBottom</item>
+        <item name="tGlowPink">@color/darkGlowPink</item>
+        <item name="tGlowLavender">@color/darkGlowLavender</item>
+        <item name="tGlowPeach">@color/darkGlowPeach</item>
         <item name="android:windowBackground">@color/darkBg</item>
         <item name="android:colorAccent">@color/darkAccent</item>
+        <item name="android:colorControlActivated">@color/darkAccent</item>
+        <item name="android:colorControlHighlight">@color/darkRipple</item>
         <item name="android:colorPrimary">@color/darkBg</item>
-        <item name="android:colorPrimaryDark">@color/darkBg</item>
+        <item name="android:colorPrimaryDark">@color/darkNavBar</item>
         <item name="android:colorBackground">@color/darkBg</item>
         <item name="android:statusBarColor">@color/darkBg</item>
-        <item name="android:navigationBarColor">@color/darkBg</item>
+        <item name="android:navigationBarColor">@color/darkNavBar</item>
         <item name="android:textColorPrimary">@color/darkText</item>
         <item name="android:textColorSecondary">@color/darkSub</item>
         <item name="android:textColorHint">@color/darkSub</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/AppDialog.Dark</item>
     </style>
 
     <style name="AppTheme.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
@@ -31,39 +53,80 @@
         <item name="tCard">@color/lightCard</item>
         <item name="tCard2">@color/lightCard2</item>
         <item name="tStroke">@color/lightStroke</item>
+        <item name="tGlassTop">@color/lightGlassTop</item>
+        <item name="tGlassBottom">@color/lightGlassBottom</item>
+        <item name="tGlassBorder">@color/lightGlassBorder</item>
+        <item name="tInputFill">@color/lightInputFill</item>
         <item name="tText">@color/lightText</item>
         <item name="tSub">@color/lightSub</item>
         <item name="tAccent">@color/lightAccent</item>
+        <item name="tAccent2">@color/lightAccent2</item>
+        <item name="tAccentSoft">@color/lightAccentSoft</item>
         <item name="tAccentInk">@color/lightAccentInk</item>
+        <item name="tAccentGradStart">@color/lightAccentGradStart</item>
+        <item name="tAccentGradEnd">@color/lightAccentGradEnd</item>
         <item name="tDanger">@color/lightDanger</item>
+        <item name="tDangerSoft">@color/lightDangerSoft</item>
         <item name="tBtnStroke">@color/lightBtnStroke</item>
         <item name="tBtnPrimaryLine">@color/lightBtnPrimaryLine</item>
+        <item name="tRipple">@color/lightRipple</item>
+        <item name="tTrack">@color/lightTrack</item>
+        <item name="tOk">@color/lightOk</item>
+        <item name="tWarn">@color/lightWarn</item>
+        <item name="tSlow">@color/lightSlow</item>
+        <item name="tGlowBaseTop">@color/lightGlowBaseTop</item>
+        <item name="tGlowBaseBottom">@color/lightGlowBaseBottom</item>
+        <item name="tGlowPink">@color/lightGlowPink</item>
+        <item name="tGlowLavender">@color/lightGlowLavender</item>
+        <item name="tGlowPeach">@color/lightGlowPeach</item>
         <item name="android:windowBackground">@color/lightBg</item>
         <item name="android:colorAccent">@color/lightAccent</item>
+        <item name="android:colorControlActivated">@color/lightAccent</item>
+        <item name="android:colorControlHighlight">@color/lightRipple</item>
         <item name="android:colorPrimary">@color/lightBg</item>
-        <item name="android:colorPrimaryDark">@color/lightBg</item>
+        <item name="android:colorPrimaryDark">@color/lightNavBar</item>
         <item name="android:colorBackground">@color/lightBg</item>
         <item name="android:statusBarColor">@color/lightBg</item>
-        <item name="android:navigationBarColor">@color/lightBg</item>
+        <item name="android:navigationBarColor">@color/lightNavBar</item>
         <item name="android:textColorPrimary">@color/lightText</item>
         <item name="android:textColorSecondary">@color/lightSub</item>
         <item name="android:textColorHint">@color/lightSub</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:alertDialogTheme">@style/AppDialog.Light</item>
+    </style>
+
+    <style name="AppDialog.Dark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_window</item>
+        <item name="android:colorAccent">@color/darkAccent</item>
+        <item name="android:colorControlActivated">@color/darkAccent</item>
+        <item name="android:textColorPrimary">@color/darkText</item>
+        <item name="android:textColorSecondary">@color/darkSub</item>
+    </style>
+
+    <style name="AppDialog.Light" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_window</item>
+        <item name="android:colorAccent">@color/lightAccent</item>
+        <item name="android:colorControlActivated">@color/lightAccent</item>
+        <item name="android:textColorPrimary">@color/lightText</item>
+        <item name="android:textColorSecondary">@color/lightSub</item>
     </style>
 
     <style name="Card">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/bg_card</item>
-        <item name="android:padding">16dp</item>
-        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:padding">18dp</item>
+        <item name="android:layout_marginBottom">14dp</item>
         <item name="android:orientation">vertical</item>
+        <item name="android:elevation">1.5dp</item>
     </style>
 
     <style name="Label">
-        <item name="android:textColor">?attr/tSub</item>
+        <item name="android:textColor">?attr/tAccent</item>
         <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.05</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.045</item>
+        <item name="android:lineSpacingExtra">2dp</item>
     </style>
 
     <style name="BtnPrimary">
@@ -71,7 +134,11 @@
         <item name="android:textColor">?attr/tAccentInk</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.02</item>
         <item name="android:minHeight">46dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 
@@ -79,7 +146,11 @@
         <item name="android:background">@drawable/bg_btn_ghost</item>
         <item name="android:textColor">?attr/tText</item>
         <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:minHeight">46dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 
@@ -87,10 +158,12 @@
         <item name="android:background">@drawable/bg_btn_ghost</item>
         <item name="android:textColor">?attr/tText</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:minHeight">36dp</item>
+        <item name="android:textAllCaps">false</item>
         <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">10dp</item>
-        <item name="android:paddingEnd">10dp</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>

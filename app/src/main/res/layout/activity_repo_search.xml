@@ -3,7 +3,7 @@
     android:id="@+id/sv_search"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/tBg"
+    android:background="@android:color/transparent"
     android:fitsSystemWindows="true"
     android:fillViewport="true"
     android:scrollbars="none">
@@ -12,17 +12,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="16dp">
+        android:paddingBottom="28dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="10dp">
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="12dp">
 
             <TextView
                 android:id="@+id/btn_search_back"
@@ -31,28 +31,46 @@
                 android:text="← 返回"
                 android:textColor="?attr/tText"
                 android:textSize="13sp"
+                android:fontFamily="sans-serif-medium"
                 android:background="@drawable/bg_btn_outline_small"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="9dp"
+                android:paddingBottom="9dp" />
 
-            <TextView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="12dp"
-                android:text="搜索 GitHub 仓库"
-                android:textColor="?attr/tText"
-                android:textSize="20sp"
-                android:fontFamily="sans-serif-medium" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="DISCOVER"
+                    android:textColor="?attr/tAccent"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.22" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="搜索 GitHub 仓库"
+                    android:textColor="?attr/tText"
+                    android:textSize="21sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
             style="@style/Card"
-            android:layout_marginStart="14dp"
-            android:layout_marginEnd="14dp"
-            android:padding="14dp">
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:padding="16dp">
 
             <TextView
                 style="@style/Label"
@@ -66,13 +84,14 @@
                 android:text="先点范围按钮再搜索：全范围 / 我 Star 的 / 我创建的。点「全范围」不会读取列表，直接在全部公开仓库里搜；点其余按钮会先读取对应公开仓库。"
                 android:textColor="?attr/tSub"
                 android:textSize="11sp"
-                android:layout_marginTop="6dp" />
+                android:lineSpacingExtra="2dp"
+                android:layout_marginTop="7dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginTop="10dp">
+                android:layout_marginTop="11dp">
 
                 <Button
                     android:id="@+id/btn_scope_starred"
@@ -80,9 +99,10 @@
                     android:layout_width="0dp"
                     android:layout_height="44dp"
                     android:layout_weight="1"
-                    android:textSize="13sp"
+                    android:minHeight="44dp"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
+                    android:textSize="12sp"
                     android:text="我 Star 的" />
 
                 <Button
@@ -91,10 +111,11 @@
                     android:layout_width="0dp"
                     android:layout_height="44dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:textSize="13sp"
+                    android:layout_marginStart="7dp"
+                    android:minHeight="44dp"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
+                    android:textSize="12sp"
                     android:text="我创建的" />
 
                 <Button
@@ -103,10 +124,11 @@
                     android:layout_width="0dp"
                     android:layout_height="44dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:textSize="13sp"
+                    android:layout_marginStart="7dp"
+                    android:minHeight="44dp"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
+                    android:textSize="12sp"
                     android:text="全范围" />
             </LinearLayout>
 
@@ -115,7 +137,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
+                android:layout_marginTop="11dp">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -131,14 +153,14 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:background="@android:color/transparent"
-                        android:paddingStart="10dp"
+                        android:paddingStart="14dp"
                         android:paddingEnd="4dp"
-                        android:paddingTop="10dp"
-                        android:paddingBottom="10dp"
-                        android:hint="输入关键词，例如 openclaw"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp"
+                        android:hint="关键词，如 openclaw"
                         android:inputType="text"
                         android:maxLines="1"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textColor="?attr/tText"
                         android:textColorHint="?attr/tSub"
                         android:importantForAutofill="no" />
@@ -147,25 +169,25 @@
                         android:id="@+id/btn_clear_search"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
+                        android:layout_marginEnd="8dp"
                         android:background="@drawable/bg_btn_danger_small"
                         android:clickable="true"
                         android:focusable="true"
                         android:text="删除"
                         android:textColor="?attr/tDanger"
                         android:textSize="12sp"
-                        android:paddingStart="8dp"
-                        android:paddingEnd="8dp"
-                        android:paddingTop="5dp"
-                        android:paddingBottom="5dp" />
+                        android:paddingStart="9dp"
+                        android:paddingEnd="9dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp" />
                 </LinearLayout>
 
                 <Button
                     android:id="@+id/btn_search"
-                    style="@style/BtnGhost"
+                    style="@style/BtnPrimary"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:minWidth="70dp"
+                    android:layout_height="46dp"
+                    android:minWidth="72dp"
                     android:layout_marginStart="8dp"
                     android:text="搜索" />
             </LinearLayout>
@@ -176,7 +198,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="8dp">
+                android:layout_marginTop="10dp">
 
                 <ProgressBar
                     android:id="@+id/pb_search"
@@ -192,6 +214,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:lineSpacingExtra="2dp"
                     android:text="当前范围：全部 GitHub 公开仓库"
                     android:textColor="?attr/tSub"
                     android:textSize="13sp" />
@@ -200,9 +223,9 @@
                     android:id="@+id/btn_search_refresh"
                     style="@style/BtnMini"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="8dp"
-                    android:minHeight="34dp"
+                    android:minHeight="36dp"
                     android:text="刷新"
                     android:visibility="gone" />
             </LinearLayout>
@@ -218,8 +241,8 @@
                 android:id="@+id/btn_repo_more"
                 style="@style/BtnGhost"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:layout_marginTop="8dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="10dp"
                 android:text="加载更多"
                 android:visibility="gone" />
 
@@ -227,8 +250,8 @@
                 android:id="@+id/btn_repo_retry"
                 style="@style/BtnGhost"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:layout_marginTop="8dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="10dp"
                 android:text="重试"
                 android:visibility="gone" />
         </LinearLayout>

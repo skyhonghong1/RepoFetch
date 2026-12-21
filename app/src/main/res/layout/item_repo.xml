@@ -3,9 +3,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@drawable/bg_btn_ghost"
-    android:padding="12dp"
-    android:layout_marginTop="8dp"
+    android:background="@drawable/bg_subcard"
+    android:padding="14dp"
+    android:layout_marginTop="10dp"
     android:clickable="true"
     android:focusable="true">
 
@@ -25,7 +25,8 @@
         android:layout_height="wrap_content"
         android:textColor="?attr/tSub"
         android:textSize="11sp"
-        android:layout_marginTop="3dp"
+        android:lineSpacingExtra="2dp"
+        android:layout_marginTop="4dp"
         android:maxLines="2"
         android:ellipsize="end" />
 
@@ -35,5 +36,5 @@
         android:layout_height="wrap_content"
         android:textColor="?attr/tSub"
         android:textSize="11sp"
-        android:layout_marginTop="5dp" />
+        android:layout_marginTop="6dp" />
 </LinearLayout>

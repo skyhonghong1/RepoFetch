@@ -4,12 +4,12 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:background="@drawable/bg_input"
+    android:background="@drawable/bg_subcard"
     android:paddingStart="10dp"
-    android:paddingEnd="6dp"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp"
-    android:layout_marginBottom="8dp">
+    android:paddingEnd="8dp"
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp"
+    android:layout_marginBottom="9dp">
 
     <ImageView
         android:id="@+id/iv_drag_handle"
@@ -17,7 +17,7 @@
         android:layout_height="34dp"
         android:layout_marginEnd="18dp"
         android:background="@drawable/bg_icon_btn"
-        android:padding="6dp"
+        android:padding="7dp"
         android:src="@drawable/ic_drag_handle"
         android:tint="?attr/tSub"
         android:contentDescription="长按拖动排序" />
@@ -40,6 +40,7 @@
             android:layout_height="wrap_content"
             android:textColor="?attr/tText"
             android:textSize="13sp"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -47,6 +48,7 @@
             android:id="@+id/tv_prefix"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:textColor="?attr/tSub"
             android:textSize="10sp"
             android:maxLines="1"
@@ -57,12 +59,13 @@
         android:id="@+id/tv_del"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
         android:text="删除"
         android:textColor="?attr/tDanger"
         android:textSize="12sp"
         android:background="@drawable/bg_btn_danger_small"
-        android:paddingStart="9dp"
-        android:paddingEnd="9dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp" />
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp" />
 </LinearLayout>

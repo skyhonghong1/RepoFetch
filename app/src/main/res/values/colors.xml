@@ -1,28 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 深色 -->
-    <color name="darkBg">#0E1116</color>
-    <color name="darkCard">#171B22</color>
-    <color name="darkCard2">#1F242D</color>
-    <color name="darkStroke">#262C36</color>
-    <color name="darkText">#E9EDF3</color>
-    <color name="darkSub">#8B95A5</color>
-    <color name="darkAccent">#3DDC84</color>
-    <color name="darkAccentInk">#08130D</color>
-    <color name="darkDanger">#FF5C5C</color>
-    <color name="darkBtnStroke">#4B586B</color>
-    <color name="darkBtnPrimaryLine">#0C7A46</color>
+    <!-- 深色：夜莓玻璃 -->
+    <color name="darkBg">#1C1029</color>
+    <color name="darkCard">#CC3B2748</color>
+    <color name="darkCard2">#2EFFFFFF</color>
+    <color name="darkStroke">#4DF3C7DF</color>
+    <color name="darkGlassTop">#D93D284C</color>
+    <color name="darkGlassBottom">#B8281732</color>
+    <color name="darkGlassBorder">#59FFD6EA</color>
+    <color name="darkInputFill">#26FFFFFF</color>
+    <color name="darkText">#FFF4FA</color>
+    <color name="darkSub">#D9BED1</color>
+    <color name="darkAccent">#FF9BC8</color>
+    <color name="darkAccent2">#C4B5FD</color>
+    <color name="darkAccentSoft">#3DFF6FAE</color>
+    <color name="darkAccentInk">#FFFFFF</color>
+    <color name="darkAccentGradStart">#C92A78</color>
+    <color name="darkAccentGradEnd">#6D4AE0</color>
+    <color name="darkDanger">#FF8FA3</color>
+    <color name="darkDangerSoft">#26FF8FA3</color>
+    <color name="darkBtnStroke">#66FFD6EA</color>
+    <color name="darkBtnPrimaryLine">#80FFD6EA</color>
+    <color name="darkRipple">#40FFFFFF</color>
+    <color name="darkTrack">#4D58405F</color>
+    <color name="darkOk">#7BE3B0</color>
+    <color name="darkWarn">#FFC776</color>
+    <color name="darkSlow">#FFB38A</color>
+    <color name="darkGlowBaseTop">#1C1029</color>
+    <color name="darkGlowBaseBottom">#100A18</color>
+    <color name="darkGlowPink">#70F472B6</color>
+    <color name="darkGlowLavender">#709B6BEF</color>
+    <color name="darkGlowPeach">#45FF9E7A</color>
+    <color name="darkNavBar">#120B1A</color>
 
-    <!-- 浅色 -->
-    <color name="lightBg">#F4F6F9</color>
-    <color name="lightCard">#FFFFFF</color>
-    <color name="lightCard2">#F1F3F7</color>
-    <color name="lightStroke">#E2E6ED</color>
-    <color name="lightText">#111620</color>
-    <color name="lightSub">#6C7686</color>
-    <color name="lightAccent">#12A85C</color>
+    <!-- 浅色：蜜桃粉雾 -->
+    <color name="lightBg">#FFF3F8</color>
+    <color name="lightCard">#E6FFFFFF</color>
+    <color name="lightCard2">#B8FFFFFF</color>
+    <color name="lightStroke">#B3F0BFD9</color>
+    <color name="lightGlassTop">#F5FFFFFF</color>
+    <color name="lightGlassBottom">#D9FFF4FA</color>
+    <color name="lightGlassBorder">#CCF5C6DD</color>
+    <color name="lightInputFill">#CCFFFFFF</color>
+    <color name="lightText">#442033</color>
+    <color name="lightSub">#7D506B</color>
+    <color name="lightAccent">#BE185D</color>
+    <color name="lightAccent2">#7C3AED</color>
+    <color name="lightAccentSoft">#33EC4899</color>
     <color name="lightAccentInk">#FFFFFF</color>
-    <color name="lightDanger">#D63127</color>
-    <color name="lightBtnStroke">#AEB8C7</color>
-    <color name="lightBtnPrimaryLine">#0A6E3D</color>
+    <color name="lightAccentGradStart">#D12F80</color>
+    <color name="lightAccentGradEnd">#7C3AED</color>
+    <color name="lightDanger">#B4233C</color>
+    <color name="lightDangerSoft">#1FB4233C</color>
+    <color name="lightBtnStroke">#CCD9A3C2</color>
+    <color name="lightBtnPrimaryLine">#FFD1E3</color>
+    <color name="lightRipple">#40BE185D</color>
+    <color name="lightTrack">#F2D5E4</color>
+    <color name="lightOk">#0B7A4F</color>
+    <color name="lightWarn">#9A4A08</color>
+    <color name="lightSlow">#A84316</color>
+    <color name="lightGlowBaseTop">#FFF3F8</color>
+    <color name="lightGlowBaseBottom">#F4EEFF</color>
+    <color name="lightGlowPink">#73F9A8D4</color>
+    <color name="lightGlowLavender">#66C4B5FD</color>
+    <color name="lightGlowPeach">#59FFD0B8</color>
+    <color name="lightNavBar">#4A2238</color>
 </resources>

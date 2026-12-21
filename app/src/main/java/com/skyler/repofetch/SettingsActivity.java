@@ -629,7 +629,9 @@ public class SettingsActivity extends Activity {
                                 setRowStatus(index, snapshot, "连接失败",
                                         Util.color(SettingsActivity.this, R.attr.tDanger));
                             } else {
-                                int color = ms < 800 ? 0xFF2BB86D : (ms < 2000 ? 0xFFE0913A : 0xFFD9694A);
+                                int color = ms < 800 ? Util.color(SettingsActivity.this, R.attr.tOk)
+                                        : (ms < 2000 ? Util.color(SettingsActivity.this, R.attr.tWarn)
+                                        : Util.color(SettingsActivity.this, R.attr.tSlow));
                                 setRowStatus(index, snapshot, ms + " ms", color);
                             }
                             if (left.decrementAndGet() == 0) {
