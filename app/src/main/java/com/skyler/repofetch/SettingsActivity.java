@@ -11,12 +11,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,21 +31,20 @@ public class SettingsActivity extends Activity {
 
     private static final int REQ_DIR = 201;
 
+    private ScrollView svSettings;
     private LinearLayout llMirrors;
     private TextView tvTestResult, tvDownloadDir;
     private EditText etName, etPrefix, etHost, etPort, etToken;
     private CheckBox cbProxy;
     private RadioGroup rgTheme;
     private RadioButton rbSystem, rbDark, rbLight;
+    private Button btnTestAll;
 
     private final List<MirrorStore.Mirror> mirrors = new ArrayList<MirrorStore.Mirror>();
     private final List<View> rows = new ArrayList<View>();
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private boolean testing;
     private boolean themeReady;
-
-    private static final String PROBE = "https://raw.githubusercontent.com/github/gitignore/main/README.md";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +52,7 @@ public class SettingsActivity extends Activity {
         ThemeUtil.apply(this);
         setContentView(R.layout.activity_settings);
 
+        svSettings = findViewById(R.id.sv_settings);
         llMirrors = findViewById(R.id.ll_mirrors);
         tvTestResult = findViewById(R.id.tv_test_result);
         tvDownloadDir = findViewById(R.id.tv_download_dir);
@@ -64,6 +66,7 @@ public class SettingsActivity extends Activity {
         rbSystem = findViewById(R.id.rb_theme_system);
         rbDark = findViewById(R.id.rb_theme_dark);
         rbLight = findViewById(R.id.rb_theme_light);
+        btnTestAll = findViewById(R.id.btn_test_all);
 
         findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -83,7 +86,7 @@ public class SettingsActivity extends Activity {
             }
         });
 
-        findViewById(R.id.btn_test_all).setOnClickListener(new View.OnClickListener() {
+        btnTestAll.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 testAll();
             }
@@ -104,7 +107,7 @@ public class SettingsActivity extends Activity {
         findViewById(R.id.btn_save_token).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 cfg().edit().putString("token", etToken.getText().toString().trim()).apply();
-                toast("Token 已保存");
+                toast("Token 已保存到本机（当前版本尚未用于任何请求）");
             }
         });
 
@@ -118,25 +121,38 @@ public class SettingsActivity extends Activity {
                 if (!themeReady) return;
                 String mode = checkedId == R.id.rb_theme_dark ? Prefs.THEME_DARK
                         : (checkedId == R.id.rb_theme_light ? Prefs.THEME_LIGHT : Prefs.THEME_SYSTEM);
+                if (mode.equals(Prefs.theme(SettingsActivity.this))) return;
                 Prefs.setTheme(SettingsActivity.this, mode);
-                restartApp();
+                // 只重建当前设置页，不退出设置
+                recreate();
             }
         });
 
         loadPrefs();
         reloadMirrors();
         updateDirLabel();
+
+        if (savedInstanceState != null) {
+            final int scrollY = savedInstanceState.getInt("scroll_y", 0);
+            String tr = savedInstanceState.getString("test_result", "");
+            if (tr != null && tr.length() > 0) tvTestResult.setText(tr);
+            svSettings.post(new Runnable() {
+                public void run() {
+                    svSettings.scrollTo(0, scrollY);
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (svSettings != null) outState.putInt("scroll_y", svSettings.getScrollY());
+        if (tvTestResult != null) outState.putString("test_result", tvTestResult.getText().toString());
     }
 
     private SharedPreferences cfg() {
         return getSharedPreferences("cfg", Context.MODE_PRIVATE);
-    }
-
-    private void restartApp() {
-        Intent i = new Intent(this, MainActivity.class);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(i);
-        finish();
     }
 
     private void loadPrefs() {
@@ -216,7 +232,7 @@ public class SettingsActivity extends Activity {
             TextView del = row.findViewById(R.id.tv_del);
 
             name.setText(m.name.length() > 0 ? m.name : m.label());
-            prefix.setText(m.prefix.length() == 0 ? "直连（不使用镜像前缀）" : m.prefix);
+            prefix.setText(m.desc());
             rb.setChecked(m.prefix.equals(sel));
             rb.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -249,7 +265,8 @@ public class SettingsActivity extends Activity {
                     public void onClick(DialogInterface dialog, int which) {
                         List<MirrorStore.Mirror> list = MirrorStore.load(SettingsActivity.this);
                         for (int i = list.size() - 1; i >= 0; i--) {
-                            if (list.get(i).prefix.equals(m.prefix)) list.remove(i);
+                            MirrorStore.Mirror x = list.get(i);
+                            if (x.prefix.equals(m.prefix) && x.kind == m.kind) list.remove(i);
                         }
                         MirrorStore.save(SettingsActivity.this, list);
                         if (MirrorStore.selected(SettingsActivity.this).equals(m.prefix)) {
@@ -271,7 +288,7 @@ public class SettingsActivity extends Activity {
         if (name.length() == 0) name = prefix.length() == 0 ? "直连 GitHub" : prefix;
         List<MirrorStore.Mirror> list = MirrorStore.load(this);
         for (MirrorStore.Mirror m : list) {
-            if (m.prefix.equals(prefix)) {
+            if (m.kind == MirrorStore.KIND_PREFIX && m.prefix.equals(prefix)) {
                 toast("该镜像已存在");
                 return;
             }
@@ -284,30 +301,44 @@ public class SettingsActivity extends Activity {
         toast("已添加镜像源");
     }
 
+    /** 所有镜像同时测速（线程池并发），不再逐个按顺序等待。 */
     private void testAll() {
         if (testing) {
             toast("正在测速中…");
             return;
         }
         testing = true;
-        tvTestResult.setText("正在测速，请稍候…");
+        btnTestAll.setEnabled(false);
+        btnTestAll.setText("同时测试中…");
         final List<MirrorStore.Mirror> snapshot = new ArrayList<MirrorStore.Mirror>(mirrors);
-        pool.execute(new Runnable() {
-            public void run() {
-                long best = Long.MAX_VALUE;
-                String bestName = null;
-                for (int i = 0; i < snapshot.size(); i++) {
-                    final MirrorStore.Mirror m = snapshot.get(i);
-                    final int index = i;
-                    ui.post(new Runnable() {
-                        public void run() {
-                            setRowStatus(index, snapshot, "测速中…", Util.color(SettingsActivity.this, R.attr.tSub));
+        final int n = snapshot.size();
+        tvTestResult.setText("正在同时测试 " + n + " 个镜像…");
+        int sub = Util.color(this, R.attr.tSub);
+        for (int i = 0; i < n; i++) setRowStatus(i, snapshot, "测试中…", sub);
+
+        final Object lock = new Object();
+        final long[] best = {Long.MAX_VALUE};
+        final String[] bestName = {null};
+        final int[] okCount = {0};
+        final java.util.concurrent.atomic.AtomicInteger left =
+                new java.util.concurrent.atomic.AtomicInteger(n);
+        final ExecutorService batch = Executors.newFixedThreadPool(Math.min(8, Math.max(1, n)));
+
+        for (int i = 0; i < n; i++) {
+            final MirrorStore.Mirror m = snapshot.get(i);
+            final int index = i;
+            batch.execute(new Runnable() {
+                public void run() {
+                    final String nm = m.name.length() > 0 ? m.name : m.label();
+                    final long ms = Net.latency(SettingsActivity.this, MirrorStore.probeUrl(m));
+                    synchronized (lock) {
+                        if (ms >= 0) {
+                            okCount[0]++;
+                            if (ms < best[0]) {
+                                best[0] = ms;
+                                bestName[0] = nm;
+                            }
                         }
-                    });
-                    final long ms = Net.latency(SettingsActivity.this, m.prefix + PROBE);
-                    if (ms >= 0 && ms < best) {
-                        best = ms;
-                        bestName = m.name.length() > 0 ? m.name : m.label();
                     }
                     ui.post(new Runnable() {
                         public void run() {
@@ -318,28 +349,34 @@ public class SettingsActivity extends Activity {
                                 int color = ms < 800 ? 0xFF2BB86D : (ms < 2000 ? 0xFFE0913A : 0xFFD9694A);
                                 setRowStatus(index, snapshot, ms + " ms", color);
                             }
+                            if (left.decrementAndGet() == 0) {
+                                String summary;
+                                synchronized (lock) {
+                                    if (bestName[0] == null) {
+                                        summary = "全部镜像不可用，检查网络或尝试开启代理";
+                                    } else {
+                                        summary = "最快：" + bestName[0] + " · " + best[0]
+                                                + " ms（" + okCount[0] + "/" + n + " 个可用，已同时测试）";
+                                    }
+                                }
+                                tvTestResult.setText(summary);
+                                btnTestAll.setEnabled(true);
+                                btnTestAll.setText("同时测试全部延迟");
+                                testing = false;
+                                batch.shutdown();
+                            }
                         }
                     });
                 }
-                final String summary = bestName == null
-                        ? "全部镜像不可用，检查网络或尝试开启代理"
-                        : "最快：" + bestName + " · " + best + " ms";
-                ui.post(new Runnable() {
-                    public void run() {
-                        tvTestResult.setText(summary);
-                        testing = false;
-                    }
-                });
-            }
-        });
+            });
+        }
     }
 
     private void setRowStatus(int index, List<MirrorStore.Mirror> snapshot, String text, int color) {
         if (index < 0 || index >= rows.size()) return;
         View row = rows.get(index);
         TextView prefix = row.findViewById(R.id.tv_prefix);
-        String raw = snapshot.get(index).prefix;
-        prefix.setText((raw.length() == 0 ? "直连" : raw) + "  ·  " + text);
+        prefix.setText(snapshot.get(index).shortUrl() + "  ·  " + text);
         prefix.setTextColor(color);
     }
 

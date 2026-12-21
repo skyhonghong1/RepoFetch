@@ -8,6 +8,8 @@ import android.util.TypedValue;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class Util {
 
@@ -54,6 +56,33 @@ public class Util {
             return tv.data;
         }
         return 0xFF888888;
+    }
+
+    /** 从 Content-Disposition（或 response-content-disposition 参数）里取文件名。 */
+    public static String filenameFromDisposition(String cd) {
+        if (cd == null) return "";
+        String s = cd.replace('+', ' ');
+        try {
+            Matcher m = Pattern.compile("filename\\*\\s*=\\s*(?:UTF-8''|utf-8''|\"?)([^\";\\r\\n]+)",
+                    Pattern.CASE_INSENSITIVE).matcher(s);
+            if (m.find()) return tidy(Uri.decode(m.group(1)));
+            m = Pattern.compile("filename\\s*=\\s*\"?([^\";\\r\\n]+)\"?", Pattern.CASE_INSENSITIVE).matcher(s);
+            if (m.find()) return tidy(Uri.decode(m.group(1)));
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    private static String tidy(String s) {
+        if (s == null) return "";
+        String r = s.trim();
+        while (r.length() > 0 && (r.charAt(0) == '"' || r.charAt(0) == '\'')) r = r.substring(1).trim();
+        while (r.length() > 0 && (r.endsWith("\"") || r.endsWith("'") || r.endsWith(";") || r.endsWith(","))) {
+            r = r.substring(0, r.length() - 1).trim();
+        }
+        int cut = r.indexOf(';');
+        if (cut >= 0) r = r.substring(0, cut).trim();
+        return r;
     }
 
     /** 从目录 tree uri 里取一个可读的名字，例如 Download/Repo。 */

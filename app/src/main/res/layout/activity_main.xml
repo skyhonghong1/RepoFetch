@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sv_main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/tBg"
@@ -40,7 +41,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="GitHub 链接 → 原样下载"
+                android:text="GitHub Release → 原样下载"
                 android:textColor="?attr/tSub"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
@@ -68,7 +69,7 @@
             style="@style/Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="仓库 / 文件链接" />
+            android:text="Release 资源链接" />
 
         <EditText
             android:id="@+id/et_url"
@@ -77,7 +78,7 @@
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_input"
             android:padding="12dp"
-            android:hint="https://github.com/owner/repo"
+            android:hint="https://github.com/owner/repo/releases/download/…"
             android:inputType="textUri"
             android:maxLines="3"
             android:textSize="14sp"
@@ -88,7 +89,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="支持仓库链接、单文件链接（/blob/…）、Release 资源链接"
+            android:text="仅支持 Release 资源直链：github.com/owner/repo/releases/download/… 或 release-assets.githubusercontent.com 签名链接；仓库、源码、单文件链接不支持"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:layout_marginTop="6dp" />
@@ -160,8 +161,8 @@
                 android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_input"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp" />
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp" />
 
             <Button
                 android:id="@+id/btn_test"

@@ -66,7 +66,8 @@ public class Net {
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Range", "bytes=0-0");
             int code = conn.getResponseCode();
-            if (code >= 200 && code < 500) return System.currentTimeMillis() - t0;
+            // 只有 2xx / 3xx 才算可用；403/404 等说明站点拒绝或路径无效
+            if (code >= 200 && code < 400) return System.currentTimeMillis() - t0;
             return -1;
         } catch (Exception e) {
             return -1;

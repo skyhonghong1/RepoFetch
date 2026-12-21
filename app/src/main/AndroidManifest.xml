@@ -32,9 +32,11 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="github.com" />
-                <data android:scheme="http" android:host="github.com" />
-                <data android:scheme="https" android:host="www.github.com" />
+                <data android:scheme="https" android:host="github.com" android:pathPrefix="/releases/download/" />
+                <data android:scheme="https" android:host="github.com" android:pathPrefix="/releases/latest/download/" />
+                <data android:scheme="http" android:host="github.com" android:pathPrefix="/releases/download/" />
+                <data android:scheme="https" android:host="www.github.com" android:pathPrefix="/releases/download/" />
+                <data android:scheme="https" android:host="release-assets.githubusercontent.com" android:pathPrefix="/github-production-release-asset" />
             </intent-filter>
         </activity>
 

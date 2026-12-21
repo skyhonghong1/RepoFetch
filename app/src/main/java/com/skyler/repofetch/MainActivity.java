@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -48,6 +49,7 @@ public class MainActivity extends Activity {
 
     private boolean busy;
     private boolean spinnerReady;
+    private boolean appliedDark;
     private LinkTarget pendingTarget;
     private long startTime;
     private long startBytes;
@@ -56,6 +58,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ThemeUtil.apply(this);
+        appliedDark = ThemeUtil.isDark(this);
         setContentView(R.layout.activity_main);
 
         etUrl = findViewById(R.id.et_url);
@@ -130,6 +133,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 在设置页切换主题后返回主页，按新主题重建界面
+        if (ThemeUtil.isDark(this) != appliedDark) {
+            recreate();
+            return;
+        }
         loadMirrors();
         refreshHistory();
         updateDirLabel();
@@ -210,9 +218,7 @@ public class MainActivity extends Activity {
             labels.add(m.name.length() > 0 ? m.name : m.label());
             if (m.prefix.equals(cur)) sel = i;
         }
-        ArrayAdapter<String> a = new ArrayAdapter<String>(this,
-                android.R.layout.simple_spinner_item, labels);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<String> a = new MirrorSpinnerAdapter(labels);
         spinnerReady = false;
         spMirror.setAdapter(a);
         spMirror.setSelection(sel);
@@ -220,9 +226,44 @@ public class MainActivity extends Activity {
         if (!mirrors.isEmpty()) updateMirrorHint(mirrors.get(sel));
     }
 
+    /** 下拉框选中项：文字 + 最右侧向下箭头。 */
+    private class MirrorSpinnerAdapter extends ArrayAdapter<String> {
+        MirrorSpinnerAdapter(List<String> labels) {
+            super(MainActivity.this, 0, labels);
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            View v = convertView;
+            if (v == null || v.findViewById(R.id.tv_spinner_text) == null) {
+                v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_spinner_selected, parent, false);
+            }
+            TextView tv = v.findViewById(R.id.tv_spinner_text);
+            tv.setText(getItem(position));
+            return v;
+        }
+
+        @Override
+        public View getDropDownView(int position, View convertView, ViewGroup parent) {
+            TextView tv = (TextView) LayoutInflater.from(MainActivity.this)
+                    .inflate(android.R.layout.simple_spinner_dropdown_item, parent, false);
+            tv.setText(getItem(position));
+            return tv;
+        }
+    }
+
     private void updateMirrorHint(MirrorStore.Mirror m) {
-        tvMirrorHint.setText(m.prefix.length() == 0
-                ? "直连 github.com / raw.githubusercontent.com" : m.prefix);
+        String hint;
+        if (m.kind == MirrorStore.KIND_PREFIX && m.prefix.length() == 0) {
+            hint = "直连 github.com";
+        } else if (m.kind == MirrorStore.KIND_RELEASE) {
+            hint = "Release 镜像（仅收录热门项目，未收录自动直连）· " + m.prefix;
+        } else if (m.kind == MirrorStore.KIND_DAO) {
+            hint = "Release 镜像（未收录自动直连）· " + m.prefix;
+        } else {
+            hint = m.prefix;
+        }
+        tvMirrorHint.setText(hint);
         tvMirrorHint.setVisibility(View.VISIBLE);
     }
 
@@ -232,12 +273,12 @@ public class MainActivity extends Activity {
         tvMirrorHint.setText("测速中…");
         testPool.execute(new Runnable() {
             public void run() {
-                final long ms = Net.latency(MainActivity.this,
-                        m.prefix + "https://raw.githubusercontent.com/github/gitignore/main/README.md");
+                final long ms = Net.latency(MainActivity.this, MirrorStore.probeUrl(m));
                 ui.post(new Runnable() {
                     public void run() {
-                        tvMirrorHint.setText(ms < 0 ? ("当前镜像不可用：" + m.label())
-                                : ("当前镜像 " + ms + " ms · " + m.label()));
+                        String nm = m.name.length() > 0 ? m.name : m.label();
+                        tvMirrorHint.setText(ms < 0 ? ("当前镜像不可用：" + nm)
+                                : ("当前镜像 " + ms + " ms · " + nm));
                     }
                 });
             }
@@ -272,9 +313,23 @@ public class MainActivity extends Activity {
             toast("剪切板是空的");
             return;
         }
+        if (LinkTarget.parse(text) == null) {
+            toastReject(text);
+            return;
+        }
         etUrl.setText(text);
         etUrl.setSelection(text.length());
-        toast("已粘贴");
+        toast("已粘贴 Release 链接");
+    }
+
+    private void toastReject(String text) {
+        if (LinkTarget.isReleasePageLink(text)) {
+            toast("这是 Release 页面链接，请复制具体文件的下载直链（…/releases/download/…）");
+        } else if (text != null && (text.toLowerCase().contains("github.com") || text.toLowerCase().contains("githubusercontent.com"))) {
+            toast("只支持 GitHub Release 资源直链，仓库/源码/单文件链接不支持");
+        } else {
+            toast("没识别到 GitHub Release 资源链接");
+        }
     }
 
     private void startImport(String text) {
@@ -284,7 +339,7 @@ public class MainActivity extends Activity {
         }
         final LinkTarget target = LinkTarget.parse(text);
         if (target == null) {
-            toast("没识别到 GitHub 链接，示例：https://github.com/owner/repo");
+            toastReject(text);
             return;
         }
         if (!Prefs.hasDir(this)) {
@@ -316,12 +371,12 @@ public class MainActivity extends Activity {
         startTime = System.currentTimeMillis();
         startBytes = 0;
 
-        final String prefix = MirrorStore.findSelected(this).prefix;
+        final MirrorStore.Mirror mirror = MirrorStore.findSelected(this);
         final String treeUri = Prefs.dirUri(this);
 
         pool.execute(new Runnable() {
             public void run() {
-                Downloader.run(MainActivity.this, target, prefix, treeUri, new Downloader.Cb() {
+                Downloader.run(MainActivity.this, target, mirror, treeUri, new Downloader.Cb() {
                     public void onStage(final String msg) {
                         ui.post(new Runnable() {
                             public void run() {
@@ -401,8 +456,13 @@ public class MainActivity extends Activity {
             TextView name = v.findViewById(R.id.tv_name);
             TextView meta = v.findViewById(R.id.tv_meta);
             name.setText(it.filename);
-            meta.setText(it.owner + "/" + it.repo + " · " + it.branch + " · "
-                    + Util.prettySize(it.size) + " · " + Util.timeStr(it.time));
+            String metaStr = "";
+            if (it.owner != null && it.owner.length() > 0 && it.repo != null && it.repo.length() > 0) {
+                metaStr += it.owner + "/" + it.repo + " · ";
+            }
+            if (it.branch != null && it.branch.length() > 0) metaStr += it.branch + " · ";
+            metaStr += Util.prettySize(it.size) + " · " + Util.timeStr(it.time);
+            meta.setText(metaStr);
             v.findViewById(R.id.btn_open_file).setOnClickListener(new View.OnClickListener() {
                 public void onClick(View w) {
                     openFile(it);
