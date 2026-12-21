@@ -1,0 +1,273 @@
+package com.skyler.repofetch;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class SettingsActivity extends Activity {
+
+    private LinearLayout llMirrors;
+    private TextView tvTestResult;
+    private EditText etName, etPrefix, etHost, etPort, etToken;
+    private CheckBox cbProxy;
+
+    private final List<MirrorStore.Mirror> mirrors = new ArrayList<MirrorStore.Mirror>();
+    private final List<View> rows = new ArrayList<View>();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService pool = Executors.newSingleThreadExecutor();
+    private boolean testing;
+
+    private static final String PROBE = "https://raw.githubusercontent.com/github/gitignore/main/README.md";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_settings);
+
+        llMirrors = findViewById(R.id.ll_mirrors);
+        tvTestResult = findViewById(R.id.tv_test_result);
+        etName = findViewById(R.id.et_name);
+        etPrefix = findViewById(R.id.et_prefix);
+        etHost = findViewById(R.id.et_host);
+        etPort = findViewById(R.id.et_port);
+        etToken = findViewById(R.id.et_token);
+        cbProxy = findViewById(R.id.cb_proxy);
+
+        findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                finish();
+            }
+        });
+
+        findViewById(R.id.btn_add).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                addMirror();
+            }
+        });
+
+        findViewById(R.id.btn_test_all).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                testAll();
+            }
+        });
+
+        cbProxy.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                cfg().edit().putBoolean("proxy_on", isChecked).apply();
+            }
+        });
+
+        findViewById(R.id.btn_save_proxy).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                saveProxy();
+            }
+        });
+
+        findViewById(R.id.btn_save_token).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                cfg().edit().putString("token", etToken.getText().toString().trim()).apply();
+                toast("Token 已保存");
+            }
+        });
+
+        loadPrefs();
+        reloadMirrors();
+    }
+
+    private SharedPreferences cfg() {
+        return getSharedPreferences("cfg", Context.MODE_PRIVATE);
+    }
+
+    private void loadPrefs() {
+        cbProxy.setChecked(cfg().getBoolean("proxy_on", false));
+        etHost.setText(cfg().getString("proxy_host", "127.0.0.1"));
+        etPort.setText(cfg().getString("proxy_port", "7890"));
+        etToken.setText(cfg().getString("token", ""));
+    }
+
+    private void saveProxy() {
+        String host = etHost.getText().toString().trim();
+        String port = etPort.getText().toString().trim();
+        int p = 0;
+        try {
+            p = Integer.parseInt(port);
+        } catch (Exception ignored) {
+        }
+        if (host.length() == 0 || p <= 0 || p > 65535) {
+            toast("请填写正确的代理地址与端口");
+            return;
+        }
+        cfg().edit().putString("proxy_host", host)
+                .putString("proxy_port", String.valueOf(p))
+                .putBoolean("proxy_on", cbProxy.isChecked())
+                .apply();
+        toast("代理设置已保存");
+    }
+
+    private void reloadMirrors() {
+        mirrors.clear();
+        mirrors.addAll(MirrorStore.load(this));
+        rows.clear();
+        llMirrors.removeAllViews();
+        String sel = MirrorStore.selected(this);
+        for (int i = 0; i < mirrors.size(); i++) {
+            final MirrorStore.Mirror m = mirrors.get(i);
+            View row = getLayoutInflater().inflate(R.layout.item_mirror, llMirrors, false);
+            TextView name = row.findViewById(R.id.tv_name);
+            TextView prefix = row.findViewById(R.id.tv_prefix);
+            RadioButton rb = row.findViewById(R.id.rb);
+            TextView del = row.findViewById(R.id.tv_del);
+
+            name.setText(m.name.length() > 0 ? m.name : m.label());
+            prefix.setText(m.prefix.length() == 0 ? "直连（不使用镜像前缀）" : m.prefix);
+            rb.setChecked(m.prefix.equals(sel));
+            rb.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    MirrorStore.setSelected(SettingsActivity.this, m.prefix);
+                    reloadMirrors();
+                    toast("已切换到 " + (m.name.length() > 0 ? m.name : m.label()));
+                }
+            });
+            del.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    confirmDelete(m);
+                }
+            });
+
+            llMirrors.addView(row);
+            rows.add(row);
+        }
+    }
+
+    private void confirmDelete(final MirrorStore.Mirror m) {
+        if (mirrors.size() <= 1) {
+            toast("至少保留一个镜像源");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("删除镜像源")
+                .setMessage("确定删除 " + (m.name.length() > 0 ? m.name : m.label()) + " ？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        List<MirrorStore.Mirror> list = MirrorStore.load(SettingsActivity.this);
+                        for (int i = list.size() - 1; i >= 0; i--) {
+                            if (list.get(i).prefix.equals(m.prefix)) list.remove(i);
+                        }
+                        MirrorStore.save(SettingsActivity.this, list);
+                        if (MirrorStore.selected(SettingsActivity.this).equals(m.prefix)) {
+                            MirrorStore.setSelected(SettingsActivity.this, list.get(0).prefix);
+                        }
+                        reloadMirrors();
+                    }
+                })
+                .show();
+    }
+
+    private void addMirror() {
+        String name = etName.getText().toString().trim();
+        String prefix = etPrefix.getText().toString().trim();
+        if (prefix.length() > 0 && !prefix.startsWith("http://") && !prefix.startsWith("https://")) {
+            toast("前缀需以 http:// 或 https:// 开头");
+            return;
+        }
+        if (name.length() == 0) name = prefix.length() == 0 ? "直连 GitHub" : prefix;
+        List<MirrorStore.Mirror> list = MirrorStore.load(this);
+        for (MirrorStore.Mirror m : list) {
+            if (m.prefix.equals(prefix)) {
+                toast("该镜像已存在");
+                return;
+            }
+        }
+        list.add(new MirrorStore.Mirror(name, prefix));
+        MirrorStore.save(this, list);
+        etName.setText("");
+        etPrefix.setText("");
+        reloadMirrors();
+        toast("已添加镜像源");
+    }
+
+    private void testAll() {
+        if (testing) {
+            toast("正在测速中…");
+            return;
+        }
+        testing = true;
+        tvTestResult.setText("正在测速，请稍候…");
+        final List<MirrorStore.Mirror> snapshot = new ArrayList<MirrorStore.Mirror>(mirrors);
+        pool.execute(new Runnable() {
+            public void run() {
+                long best = Long.MAX_VALUE;
+                String bestName = null;
+                for (int i = 0; i < snapshot.size(); i++) {
+                    final MirrorStore.Mirror m = snapshot.get(i);
+                    final int index = i;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            setRowStatus(index, "测速中…", 0xFF8B95A5);
+                        }
+                    });
+                    final long ms = Net.latency(SettingsActivity.this, m.prefix + PROBE);
+                    if (ms >= 0 && ms < best) {
+                        best = ms;
+                        bestName = m.name.length() > 0 ? m.name : m.label();
+                    }
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (ms < 0) {
+                                setRowStatus(index, "连接失败", 0xFFFF5C5C);
+                            } else {
+                                int color = ms < 800 ? 0xFF3DDC84 : (ms < 2000 ? 0xFFFFC44D : 0xFFFF8A65);
+                                setRowStatus(index, ms + " ms", color);
+                            }
+                        }
+                    });
+                }
+                final String summary = bestName == null
+                        ? "全部镜像不可用，检查网络或尝试开启代理"
+                        : "最快：" + bestName + " · " + best + " ms";
+                ui.post(new Runnable() {
+                    public void run() {
+                        tvTestResult.setText(summary);
+                        testing = false;
+                    }
+                });
+            }
+        });
+    }
+
+    private void setRowStatus(int index, String text, int color) {
+        if (index < 0 || index >= rows.size()) return;
+        View row = rows.get(index);
+        TextView prefix = row.findViewById(R.id.tv_prefix);
+        String raw = mirrors.get(index).prefix;
+        String base = raw.length() == 0 ? "直连" : raw;
+        prefix.setText(base + "  ·  " + text);
+        prefix.setTextColor(color);
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+}
