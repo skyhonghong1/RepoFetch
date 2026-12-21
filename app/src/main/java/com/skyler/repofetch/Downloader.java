@@ -1,6 +1,7 @@
 package com.skyler.repofetch;
 
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 
@@ -172,6 +173,8 @@ public class Downloader {
             long total = conn.getContentLength();
             doc = createDoc(ctx, treeUri, filename, mime);
             if (doc == null) throw new IOException("无法在所选文件夹创建文件，请重新选择下载位置");
+            // 系统文件提供器有时会按 MIME 自动加后缀（如 README.md → README.md.txt），这里改回原始文件名
+            doc = ensureExactName(ctx, doc, filename);
             os = ctx.getContentResolver().openOutputStream(doc, "w");
             if (os == null) throw new IOException("无法写入所选文件夹，请重新选择下载位置");
 
@@ -198,7 +201,8 @@ public class Downloader {
             in.close();
             ok = true;
             cb.onProgress(done, total > 0 ? total : done);
-            cb.onDone(doc.toString(), filename, done, label);
+            String finalName = displayName(ctx, doc);
+            cb.onDone(doc.toString(), finalName != null ? finalName : filename, done, label);
         } finally {
             if (conn != null) conn.disconnect();
             if (!ok) {
@@ -225,6 +229,30 @@ public class Downloader {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String displayName(Context ctx, Uri doc) {
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(doc,
+                    new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return null;
+    }
+
+    private static Uri ensureExactName(Context ctx, Uri doc, String filename) {
+        String cur = displayName(ctx, doc);
+        if (cur == null || cur.equals(filename)) return doc;
+        try {
+            Uri renamed = DocumentsContract.renameDocument(ctx.getContentResolver(), doc, filename);
+            if (renamed != null) return renamed;
+        } catch (Exception ignored) {
+        }
+        return doc;
     }
 
     private static String safeName(String name) {

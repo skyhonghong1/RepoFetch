@@ -29,4 +29,7 @@ ANDROID_SDK=$HOME/Android/Sdk bash build.sh   # 需要 JDK 17 + android-35 platf
 - 镜像前缀规则：`前缀 + 原始 GitHub 链接`，前缀留空表示直连。
 - 默认分支：先读 `api.github.com`，失败时从仓库网页里取，再不行按 URL 分支 → main → master 依次尝试。
 - 仓库下载会校验 zip 魔数、单文件下载会校验 Content-Type，镜像返回错误页时自动换分支或报错，不会留下坏文件。
+- 部分系统文件提供器会按 MIME 给文件自动加后缀（如 `README.md` 变 `README.md.txt`），下载后会自动改回原始文件名。
+- 「打开文件夹」会依次尝试 `vnd.android.document/directory`、`resource/folder`、`inode/directory` 三种目录 MIME 唤起系统文件管理器；极少数老旧系统（如 Android 7.1 原生）没有文件管理器响应目录意图，会给出提示。
+- 已在 Android 7.1 (API 25) 模拟器上实测：首次选目录、仓库下载、单文件下载、打开文件、删除记录/删文件、深色/浅色/跟随系统主题切换、一键测速。
 - Android 11 起系统不允许把 `Download` 目录或存储根目录直接授权给应用，选择位置时若被拦截，先新建一个文件夹再选它。

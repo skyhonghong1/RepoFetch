@@ -13,13 +13,11 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ListView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -40,8 +38,7 @@ public class MainActivity extends Activity {
     private TextView tvRepo, tvStatus, tvSpeed, tvDirName, tvDir, tvEmpty, tvMirrorHint;
     private ProgressBar pb;
     private View cardStatus;
-    private ListView lv;
-    private HistoryAdapter adapter;
+    private LinearLayout llHistory;
     private Button btnImport;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -51,7 +48,6 @@ public class MainActivity extends Activity {
 
     private boolean busy;
     private boolean spinnerReady;
-    private String lastAutoText;
     private LinkTarget pendingTarget;
     private long startTime;
     private long startBytes;
@@ -73,11 +69,8 @@ public class MainActivity extends Activity {
         tvMirrorHint = findViewById(R.id.tv_mirror_hint);
         pb = findViewById(R.id.pb);
         cardStatus = findViewById(R.id.card_status);
-        lv = findViewById(R.id.lv);
+        llHistory = findViewById(R.id.ll_history);
         btnImport = findViewById(R.id.btn_import);
-
-        adapter = new HistoryAdapter();
-        lv.setAdapter(adapter);
 
         findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -260,8 +253,8 @@ public class MainActivity extends Activity {
             text = intent.getData().toString();
         }
         if (text == null || text.trim().length() == 0) return;
-        if (text.equals(lastAutoText)) return;
-        lastAutoText = text;
+        // 消费掉这次外部意图，避免界面重建时重复触发
+        setIntent(new Intent(Intent.ACTION_MAIN));
         etUrl.setText(text);
         startImport(text);
     }
@@ -398,8 +391,35 @@ public class MainActivity extends Activity {
     }
 
     private void refreshHistory() {
-        adapter.setData(HistoryStore.load(this));
-        tvEmpty.setVisibility(adapter.getCount() == 0 ? View.VISIBLE : View.GONE);
+        List<HistoryStore.Item> items = HistoryStore.load(this);
+        llHistory.removeAllViews();
+        tvEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+        LayoutInflater inf = LayoutInflater.from(this);
+        for (int i = 0; i < items.size(); i++) {
+            final HistoryStore.Item it = items.get(i);
+            View v = inf.inflate(R.layout.item_history, llHistory, false);
+            TextView name = v.findViewById(R.id.tv_name);
+            TextView meta = v.findViewById(R.id.tv_meta);
+            name.setText(it.filename);
+            meta.setText(it.owner + "/" + it.repo + " · " + it.branch + " · "
+                    + Util.prettySize(it.size) + " · " + Util.timeStr(it.time));
+            v.findViewById(R.id.btn_open_file).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View w) {
+                    openFile(it);
+                }
+            });
+            v.findViewById(R.id.btn_open_dir).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View w) {
+                    openFolder(it);
+                }
+            });
+            v.findViewById(R.id.btn_delete).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View w) {
+                    confirmDelete(it);
+                }
+            });
+            llHistory.addView(v);
+        }
     }
 
     private void openFile(HistoryStore.Item it) {
@@ -419,17 +439,31 @@ public class MainActivity extends Activity {
             toast("还没有选择下载位置");
             return;
         }
+        Uri doc = null;
         try {
             Uri treeUri = Uri.parse(tree);
             String docId = DocumentsContract.getTreeDocumentId(treeUri);
-            Uri doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(doc, DocumentsContract.Document.MIME_TYPE_DIR);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Exception e) {
-            toast("打不开文件夹，请用系统文件管理器查看");
+            doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+        } catch (Exception ignored) {
         }
+        if (doc == null) {
+            toast("打不开文件夹，请用系统文件管理器查看");
+            return;
+        }
+        // 不同版本 / 厂商的文件管理器接受的目录 MIME 不一样，逐个尝试
+        String[] mimes = new String[]{
+                DocumentsContract.Document.MIME_TYPE_DIR, "resource/folder", "inode/directory"};
+        for (String mime : mimes) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(doc, mime);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        toast("系统文件管理器不支持直接打开文件夹，位置：" + Prefs.dirName(this));
     }
 
     private void confirmDelete(final HistoryStore.Item it) {
@@ -457,57 +491,5 @@ public class MainActivity extends Activity {
 
     private void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
-    }
-
-    private class HistoryAdapter extends BaseAdapter {
-        private final List<HistoryStore.Item> data = new ArrayList<HistoryStore.Item>();
-
-        public void setData(List<HistoryStore.Item> items) {
-            data.clear();
-            data.addAll(items);
-            notifyDataSetChanged();
-        }
-
-        public int getCount() {
-            return data.size();
-        }
-
-        public HistoryStore.Item getItem(int position) {
-            return data.get(position);
-        }
-
-        public long getItemId(int position) {
-            return position;
-        }
-
-        public View getView(int position, View convertView, ViewGroup parent) {
-            View v = convertView;
-            if (v == null) {
-                v = LayoutInflater.from(MainActivity.this).inflate(R.layout.item_history, parent, false);
-            }
-            final HistoryStore.Item it = data.get(position);
-            TextView name = v.findViewById(R.id.tv_name);
-            TextView meta = v.findViewById(R.id.tv_meta);
-            name.setText(it.filename);
-            meta.setText(it.owner + "/" + it.repo + " · " + it.branch + " · "
-                    + Util.prettySize(it.size) + " · " + Util.timeStr(it.time));
-
-            v.findViewById(R.id.btn_open_file).setOnClickListener(new View.OnClickListener() {
-                public void onClick(View w) {
-                    openFile(it);
-                }
-            });
-            v.findViewById(R.id.btn_open_dir).setOnClickListener(new View.OnClickListener() {
-                public void onClick(View w) {
-                    openFolder(it);
-                }
-            });
-            v.findViewById(R.id.btn_delete).setOnClickListener(new View.OnClickListener() {
-                public void onClick(View w) {
-                    confirmDelete(it);
-                }
-            });
-            return v;
-        }
     }
 }
