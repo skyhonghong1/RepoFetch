@@ -18,6 +18,7 @@
     <color name="darkBtnGlassBottom">#21FFFFFF</color>
     <color name="darkBtnStroke">#66FFD6EA</color>
     <color name="darkBtnSheen">#38FFFFFF</color>
+    <color name="darkBtnCaustic">#4DFF8FC7</color>
     <color name="darkText">#FFF4FA</color>
     <color name="darkSub">#D9BED1</color>
     <color name="darkAccent">#FF9BC8</color>
@@ -61,11 +62,12 @@
     <color name="lightGlassCaustic">#59FFB3D9</color>
     <color name="lightGlassShadow">#26A83C76</color>
     <color name="lightGlassDivider">#40D891B9</color>
-    <color name="lightInputFill">#D9FFFFFF</color>
-    <color name="lightBtnGlassTop">#F0FFFFFF</color>
-    <color name="lightBtnGlassBottom">#B8FFF0F8</color>
+    <color name="lightInputFill">#FFFFFFFF</color>
+    <color name="lightBtnGlassTop">#FFFFFFFF</color>
+    <color name="lightBtnGlassBottom">#FFFFFFFF</color>
     <color name="lightBtnStroke">#B3E7B3D3</color>
     <color name="lightBtnSheen">#A6FFFFFF</color>
+    <color name="lightBtnCaustic">#00000000</color>
     <color name="lightText">#442033</color>
     <color name="lightSub">#7D506B</color>
     <color name="lightAccent">#BE185D</color>
@@ -82,8 +84,8 @@
     <color name="lightRipple">#40BE185D</color>
     <color name="lightTrack">#E6F2D5E4</color>
     <color name="lightFocusRing">#80EC4899</color>
-    <color name="lightLensTop">#FAFFFFFF</color>
-    <color name="lightLensBottom">#F5FFE3F2</color>
+    <color name="lightLensTop">#FFFFFFFF</color>
+    <color name="lightLensBottom">#FFFFFFFF</color>
     <color name="lightLensBorder">#CCF472B6</color>
     <color name="lightOk">#0B7A4F</color>
     <color name="lightWarn">#9A4A08</color>

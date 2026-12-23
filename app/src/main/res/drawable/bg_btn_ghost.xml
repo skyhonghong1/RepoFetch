@@ -18,7 +18,7 @@
             </item>
             <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="4dp">
                 <shape android:shape="rectangle">
-                    <gradient android:angle="270" android:startColor="@android:color/transparent" android:endColor="?attr/tGlassCaustic" />
+                    <gradient android:angle="270" android:startColor="@android:color/transparent" android:endColor="?attr/tBtnCaustic" />
                     <corners android:radius="999dp" />
                 </shape>
             </item>

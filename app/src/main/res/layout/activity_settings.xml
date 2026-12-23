@@ -353,21 +353,6 @@
                 android:layout_height="wrap_content"
                 android:text="网络代理" />
 
-            <CheckBox
-                android:id="@+id/cb_proxy"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minHeight="48dp"
-                android:gravity="center_vertical"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
-                android:text="启用 HTTP 代理（仅作用于直连 GitHub）"
-                android:textColor="?attr/tText"
-                android:textSize="13sp"
-                android:lineSpacingExtra="2dp"
-                android:drawablePadding="10dp" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -414,18 +399,9 @@
                 android:id="@+id/btn_save_proxy"
                 style="@style/BtnGhost"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="48dp"
                 android:layout_marginTop="12dp"
-                android:text="保存代理设置" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="点击开关立即保存生效：打开为保存并启用代理，关闭为关闭并断开 HTTP 代理；也可以按住开关左右滑动。修改地址或端口后，点「保存代理设置」生效。HTTP 代理只作用于「直连 GitHub」（直连 API / 下载 / 签名链接）；选择镜像源时，公开仓库搜索与下载优先走该镜像。"
-                android:textColor="?attr/tSub"
-                android:textSize="11sp"
-                android:lineSpacingExtra="2dp"
-                android:layout_marginTop="9dp" />
+                android:text="开启并保存 HTTP 代理" />
         </LinearLayout>
 
         <!-- Token -->
@@ -522,7 +498,7 @@
             android:id="@+id/tv_about"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="安卓GitHub下载 1.8.0 · 仅支持 Android"
+            android:text="安卓GitHub下载 1.9.0 · 仅支持 Android"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:letterSpacing="0.03"

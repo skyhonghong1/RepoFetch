@@ -221,10 +221,14 @@ public class GlassTabsGroup extends RadioGroup {
                 current.bottom + dp(1.6f), r, r, paint);
 
         ensureLensShaders(h, current.top);
+        // setColor(半透明阴影色) 会把 Paint 的 alpha 一并降到阴影透明度；切回 shader 前必须恢复 255，
+        // 否则白色玻璃体与镜面高光都会被按阴影透明度再次衰减，浅色主题下透镜看起来仍是轨道粉色。
         paint.setShader(bodyShader);
+        paint.setAlpha(255);
         canvas.drawRoundRect(current, r, r, paint);
 
         paint.setShader(sheenShader);
+        paint.setAlpha(255);
         canvas.drawRoundRect(current, r, r, paint);
         paint.setShader(null);
 

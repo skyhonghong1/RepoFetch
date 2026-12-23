@@ -122,6 +122,7 @@ public class GlassRadioDrawable extends Drawable {
         canvas.drawCircle(c, c + dp(1f), outerR + dp(0.5f), paint);
 
         paint.setShader(baseShader);
+        paint.setAlpha(255);
         canvas.drawCircle(c, c, outerR, paint);
         paint.setShader(null);
 

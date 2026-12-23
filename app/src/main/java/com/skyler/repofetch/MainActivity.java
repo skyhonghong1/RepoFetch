@@ -505,7 +505,7 @@ public class MainActivity extends Activity {
         }
         MirrorStore.Mirror m = MirrorStore.findSelected(this);
         dm.start(target, m, Prefs.dirUri(this));
-        toast("已添加下载 · " + target.title());
+        GlassToast.showDownloadAdded(this);
     }
 
     // ---------------- 下载任务 UI ----------------

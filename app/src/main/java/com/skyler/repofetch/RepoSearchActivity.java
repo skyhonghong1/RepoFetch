@@ -828,9 +828,8 @@ public class RepoSearchActivity extends Activity {
         }
         MirrorStore.Mirror m = MirrorStore.findSelected(this);
         dm.start(target, m, Prefs.dirUri(this));
-        String msg = "已添加下载 · " + target.title();
-        if (dialog != null && dialog.isShowing()) GlassToast.show(dialog, msg);
-        else toast(msg);
+        if (dialog != null && dialog.isShowing()) GlassToast.showDownloadAdded(dialog);
+        else GlassToast.showDownloadAdded(this);
     }
 
     private int dp(int v) {

@@ -17,6 +17,7 @@
     <attr name="tBtnGlassBottom" format="color" />
     <attr name="tBtnStroke" format="color" />
     <attr name="tBtnSheen" format="color" />
+    <attr name="tBtnCaustic" format="color" />
     <attr name="tText" format="color" />
     <attr name="tSub" format="color" />
     <attr name="tAccent" format="color" />
