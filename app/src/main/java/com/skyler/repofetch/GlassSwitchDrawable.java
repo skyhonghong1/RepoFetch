@@ -118,6 +118,38 @@ public class GlassSwitchDrawable extends Drawable {
         animator.start();
     }
 
+    /** 当前圆钮进度（0 = 关，1 = 开），供手势拖动读取。 */
+    public float getFraction() {
+        return fraction;
+    }
+
+    /** 手指按住左右滑动时直接驱动圆钮，不播放回弹动画。 */
+    public void setDragFraction(float value) {
+        if (animator != null) {
+            animator.cancel();
+            animator = null;
+        }
+        fraction = Math.max(0f, Math.min(1f, value));
+        invalidateSelf();
+    }
+
+    /** 松手后回弹到最终状态；不改 CheckBox 自身状态，只负责视觉收尾。 */
+    public void settleTo(boolean checked) {
+        lastChecked = checked;
+        animateTo(checked ? 1f : 0f);
+    }
+
+    /** 页面初始化时直接同步到真实状态，避免首帧出现多余的开关动画。 */
+    public void syncTo(boolean checked) {
+        if (animator != null) {
+            animator.cancel();
+            animator = null;
+        }
+        lastChecked = checked;
+        fraction = checked ? 1f : 0f;
+        invalidateSelf();
+    }
+
     @Override
     public void jumpToCurrentState() {
         if (animator != null) {

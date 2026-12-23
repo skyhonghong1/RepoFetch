@@ -9,6 +9,7 @@ import org.json.JSONTokener;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
@@ -18,13 +19,15 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * GitHub REST API（只访问 api.github.com）。
+ * GitHub REST API。
+ * 公开查询（搜索、公开仓库、Release 列表）在选中非直连镜像时优先通过所选镜像前缀转发，且不携带 Token；
+ * 镜像不支持 API 或临时失败时自动回退到 api.github.com。
  * Token 只会出现在发往 api.github.com 的请求头里，绝不传给任何镜像站。
  */
 public class GitHubApi {
 
     private static final String BASE = "https://api.github.com";
-    private static final String UA = "RepoFetch/1.7.0 (Android)";
+    private static final String UA = "RepoFetch/1.8.0 (Android)";
 
     public static class ApiException extends Exception {
         public int code;
@@ -85,14 +88,23 @@ public class GitHubApi {
         public List<Repo> repos = new ArrayList<Repo>();
     }
 
-    private static HttpURLConnection openApi(String url, Context ctx, String token) throws Exception {
-        HttpURLConnection c = Net.open(url, Net.proxy(ctx), 15000);
+    private static HttpURLConnection openApi(String url, Context ctx, String token, Proxy proxy) throws Exception {
+        HttpURLConnection c = Net.open(url, proxy, 15000);
         c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         c.setRequestProperty("User-Agent", UA);
         if (token != null && token.length() > 0) {
             c.setRequestProperty("Authorization", "Bearer " + token);
         }
+        return c;
+    }
+
+    /** 镜像转发公开 API：不携带任何 Token，且不走 HTTP 代理（代理只绑定直连）。 */
+    private static HttpURLConnection openMirrorApi(String url) throws Exception {
+        HttpURLConnection c = Net.open(url, Proxy.NO_PROXY, 12000);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+        c.setRequestProperty("User-Agent", UA);
         return c;
     }
 
@@ -137,16 +149,17 @@ public class GitHubApi {
         return new ApiException(code, "GitHub 返回 HTTP " + code + (msg.length() > 0 ? "：" + msg : ""));
     }
 
-    /** 请求 API；publicFallback=true 时，如果本地 Token 失效（401）则去掉 Token 重试一次，保证公开仓库仍可浏览。 */
-    private static Object getJson(String url, Context ctx, boolean publicFallback) throws ApiException {
+    /** 直连 api.github.com 请求 API；publicFallback=true 时，如果本地 Token 失效（401）则去掉 Token 重试一次。 */
+    private static Object getJsonWithProxy(String url, Context ctx, boolean publicFallback, Proxy proxy)
+            throws ApiException {
         HttpURLConnection conn = null;
         try {
             String token = TokenStore.getToken(ctx);
-            conn = openApi(url, ctx, token);
+            conn = openApi(url, ctx, token, proxy);
             int code = conn.getResponseCode();
             if (code == 401 && publicFallback && token.length() > 0) {
                 conn.disconnect();
-                conn = openApi(url, ctx, "");
+                conn = openApi(url, ctx, "", proxy);
                 code = conn.getResponseCode();
             }
             if (code != 200) throw makeError(conn, code);
@@ -161,11 +174,62 @@ public class GitHubApi {
         }
     }
 
+    /** 镜像站有时会以 200 返回自己的 HTML/错误 JSON；这类响应不当作 API 成功结果。 */
+    private static boolean looksLikeApiErrorPayload(Object parsed) {
+        if (parsed instanceof JSONArray) return false;
+        if (!(parsed instanceof JSONObject)) return true;
+        JSONObject o = (JSONObject) parsed;
+        return o.has("message") && !o.has("total_count") && !o.has("full_name") && !o.has("id");
+    }
+
+    /**
+     * 公开数据 API 请求：
+     * 1) 选中非直连镜像源时，先去「镜像前缀 + api.github.com 地址」请求（不带 Token、不走 HTTP 代理）；
+     * 2) 镜像不支持 API、返回错误页或不可用时，回退直连 api.github.com；
+     * 3) 选中镜像时若本地 HTTP 代理不可用导致直连失败，再尝试一次不走代理的直连 API。
+     */
+    private static Object getPublicJson(String url, Context ctx, boolean publicFallback) throws ApiException {
+        MirrorStore.Mirror mirror = MirrorStore.findSelected(ctx);
+        boolean usingMirror = mirror != null && !mirror.isDirect()
+                && mirror.prefix != null && mirror.prefix.length() > 0;
+        if (usingMirror) {
+            String mirrorUrl = MirrorStore.apply(mirror, url);
+            if (mirrorUrl != null && mirrorUrl.length() > 0 && !mirrorUrl.equals(url)) {
+                HttpURLConnection conn = null;
+                try {
+                    conn = openMirrorApi(mirrorUrl);
+                    int code = conn.getResponseCode();
+                    if (code == 200) {
+                        String body = Net.readAll(conn.getInputStream());
+                        Object parsed = new JSONTokener(body).nextValue();
+                        if (!looksLikeApiErrorPayload(parsed)) return parsed;
+                    }
+                } catch (Exception ignored) {
+                    // 镜像不支持 API / 返回 HTML / 网络异常：回退直连 API
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+        }
+        try {
+            return getJsonWithProxy(url, ctx, publicFallback, Net.proxy(ctx));
+        } catch (ApiException first) {
+            if (usingMirror && first.code == 0 && Net.proxyEnabled(ctx)) {
+                try {
+                    return getJsonWithProxy(url, ctx, publicFallback, Proxy.NO_PROXY);
+                } catch (ApiException fallback) {
+                    throw fallback;
+                }
+            }
+            throw first;
+        }
+    }
+
     /** 验证 Token：GET /user，读取账号名、权限（X-OAuth-Scopes）与 API 配额。 */
     public static UserInfo verifyToken(Context ctx, String token) throws ApiException {
         HttpURLConnection conn = null;
         try {
-            conn = openApi(BASE + "/user", ctx, token);
+            conn = openApi(BASE + "/user", ctx, token, Net.proxy(ctx));
             int code = conn.getResponseCode();
             if (code != 200) throw makeError(conn, code);
             JSONObject o = new JSONObject(Net.readAll(conn.getInputStream()));
@@ -216,7 +280,7 @@ public class GitHubApi {
     public static RepoPage listStarred(Context ctx, String login, int page) throws ApiException {
         String url = BASE + "/users/" + Uri.encode(login) + "/starred?per_page=100&page=" + page
                 + "&sort=created&direction=desc";
-        Object v = getJson(url, ctx, false);
+        Object v = getPublicJson(url, ctx, false);
         if (!(v instanceof JSONArray)) throw new ApiException(0, "GitHub 返回的数据格式不对");
         JSONArray arr = (JSONArray) v;
         RepoPage result = new RepoPage();
@@ -234,7 +298,7 @@ public class GitHubApi {
     public static RepoPage listOwned(Context ctx, String login, int page) throws ApiException {
         String url = BASE + "/users/" + Uri.encode(login) + "/repos?per_page=100&page=" + page
                 + "&type=owner&sort=updated&direction=desc";
-        Object v = getJson(url, ctx, false);
+        Object v = getPublicJson(url, ctx, false);
         if (!(v instanceof JSONArray)) throw new ApiException(0, "GitHub 返回的数据格式不对");
         JSONArray arr = (JSONArray) v;
         RepoPage result = new RepoPage();
@@ -251,7 +315,7 @@ public class GitHubApi {
     /** 任意公开仓库详情。 */
     public static Repo getRepo(Context ctx, String owner, String repo) throws ApiException {
         String url = BASE + "/repos/" + Uri.encode(owner) + "/" + Uri.encode(repo);
-        Object v = getJson(url, ctx, true);
+        Object v = getPublicJson(url, ctx, true);
         if (!(v instanceof JSONObject)) throw new ApiException(0, "GitHub 返回的数据格式不对");
         Repo r = parseRepo((JSONObject) v);
         if (r.privateRepo) throw new ApiException(404, "这个仓库是私有仓库，本应用只浏览公开仓库");
@@ -268,7 +332,7 @@ public class GitHubApi {
         q = q.length() == 0 ? "is:public" : (q + " is:public");
         String url = BASE + "/search/repositories?q=" + Uri.encode(q)
                 + "&per_page=30&page=" + page;
-        Object v = getJson(url, ctx, true);
+        Object v = getPublicJson(url, ctx, true);
         if (!(v instanceof JSONObject)) throw new ApiException(0, "GitHub 返回的数据格式不对");
         JSONObject root = (JSONObject) v;
         SearchResult res = new SearchResult();
@@ -322,7 +386,7 @@ public class GitHubApi {
         while (true) {
             String url = BASE + "/repos/" + Uri.encode(owner) + "/" + Uri.encode(repo)
                     + "/releases?per_page=100&page=" + page;
-            Object v = getJson(url, ctx, true);
+            Object v = getPublicJson(url, ctx, true);
             if (!(v instanceof JSONArray)) throw new ApiException(0, "GitHub 返回的数据格式不对");
             JSONArray arr = (JSONArray) v;
             for (int i = 0; i < arr.length(); i++) {

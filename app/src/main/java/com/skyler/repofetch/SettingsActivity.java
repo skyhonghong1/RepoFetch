@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.view.DragEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -42,6 +43,8 @@ public class SettingsActivity extends Activity {
     private TextView tvTestResult, tvDownloadDir, tvTokenStatus;
     private EditText etName, etPrefix, etHost, etPort, etToken;
     private CheckBox cbProxy;
+    private GlassSwitchDrawable proxySwitch;
+    private boolean proxyReady;
     private RadioGroup rgTheme;
     private RadioButton rbSystem, rbDark, rbLight;
     private Button btnTestAll, btnSaveToken, btnClearToken;
@@ -105,8 +108,7 @@ public class SettingsActivity extends Activity {
         btnSaveToken = findViewById(R.id.btn_save_token);
         btnClearToken = findViewById(R.id.btn_clear_token);
         cbProxy = findViewById(R.id.cb_proxy);
-        int switchGap = Math.round(6 * getResources().getDisplayMetrics().density);
-        cbProxy.setButtonDrawable(new InsetDrawable(new GlassSwitchDrawable(this), 0, 0, switchGap, 0));
+        setupProxySwitch();
         rgTheme = findViewById(R.id.rg_theme);
         rbSystem = findViewById(R.id.rb_theme_system);
         rbDark = findViewById(R.id.rb_theme_dark);
@@ -217,9 +219,12 @@ public class SettingsActivity extends Activity {
     }
 
     private void loadPrefs() {
+        proxyReady = false;
         cbProxy.setChecked(cfg().getBoolean("proxy_on", false));
+        if (proxySwitch != null) proxySwitch.syncTo(cbProxy.isChecked());
         etHost.setText(cfg().getString("proxy_host", "127.0.0.1"));
         etPort.setText(cfg().getString("proxy_port", "7890"));
+        proxyReady = true;
         etToken.setText("");
         // 覆盖更新时保留已保存的 Token；若检测到 1.2 及以前明文旧 Token，自动验证后迁移到加密存储
         TokenStore.migrateLegacy(this, new TokenStore.Listener() {
@@ -373,15 +378,108 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** 液态玻璃代理开关：点击切换，按住左右滑动调节，切换后立即保存并生效。 */
+    private void setupProxySwitch() {
+        final float density = getResources().getDisplayMetrics().density;
+        final int switchGap = Math.round(6 * density);
+        proxySwitch = new GlassSwitchDrawable(this);
+        cbProxy.setButtonDrawable(new InsetDrawable(proxySwitch, 0, 0, switchGap, 0));
+        cbProxy.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                if (!proxyReady) return;
+                applyProxySwitch(isChecked);
+            }
+        });
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        final float switchZone = 64f * density;
+        // 与 GlassSwitchDrawable 的几何一致：轨道宽 48dp，圆钮 22dp，左右各留 3dp。
+        final float knobCenterStart = 14f * density;
+        final float knobTravel = 20f * density;
+        cbProxy.setOnTouchListener(new View.OnTouchListener() {
+            private float downX;
+            private float downY;
+            private boolean dragging;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        if (event.getX() > switchZone) return false;
+                        downX = event.getX();
+                        downY = event.getY();
+                        dragging = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getX() - downX;
+                        float dy = event.getY() - downY;
+                        if (!dragging && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
+                            dragging = true;
+                        }
+                        if (dragging) {
+                            proxySwitch.setDragFraction((event.getX() - knobCenterStart) / knobTravel);
+                        }
+                        return true;
+                    }
+                    case MotionEvent.ACTION_UP:
+                        if (dragging) {
+                            boolean target = proxySwitch.getFraction() >= 0.5f;
+                            if (target != cbProxy.isChecked()) {
+                                // 触发 OnCheckedChangeListener，由 applyProxySwitch 统一校验并持久化。
+                                cbProxy.setChecked(target);
+                            } else {
+                                proxySwitch.settleTo(target);
+                            }
+                        } else {
+                            cbProxy.performClick();
+                        }
+                        dragging = false;
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        if (dragging && proxySwitch != null) proxySwitch.settleTo(cbProxy.isChecked());
+                        dragging = false;
+                        return true;
+                    default:
+                        return true;
+                }
+            }
+        });
+    }
+
+    private int parseProxyPort(String port) {
+        try {
+            return Integer.parseInt(port == null ? "" : port.trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 开关切换立即保存：打开即保存并启用，关闭即关闭代理并让后续请求断开 HTTP 代理。 */
+    private void applyProxySwitch(boolean enabled) {
+        String host = etHost.getText().toString().trim();
+        int port = parseProxyPort(etPort.getText().toString());
+        boolean valid = host.length() > 0 && port > 0 && port <= 65535;
+        if (enabled && !valid) {
+            proxyReady = false;
+            cbProxy.setChecked(false);
+            proxyReady = true;
+            if (proxySwitch != null) proxySwitch.settleTo(false);
+            toast("请填写正确的代理地址与端口");
+            return;
+        }
+        SharedPreferences.Editor ed = cfg().edit().putBoolean("proxy_on", enabled);
+        if (valid) {
+            ed.putString("proxy_host", host).putString("proxy_port", String.valueOf(port));
+        }
+        ed.apply();
+        if (proxySwitch != null) proxySwitch.settleTo(enabled);
+        toast(enabled ? "已保存并开启 HTTP 代理" : "已关闭并断开 HTTP 代理");
+    }
+
     private void saveProxy() {
         final boolean enabled = cbProxy.isChecked();
         String host = etHost.getText().toString().trim();
-        String port = etPort.getText().toString().trim();
-        int p = 0;
-        try {
-            p = Integer.parseInt(port);
-        } catch (Exception ignored) {
-        }
+        int p = parseProxyPort(etPort.getText().toString());
         boolean valid = host.length() > 0 && p > 0 && p <= 65535;
         if (enabled && !valid) {
             toast("请填写正确的代理地址与端口");
@@ -392,9 +490,10 @@ public class SettingsActivity extends Activity {
             ed.putString("proxy_host", host).putString("proxy_port", String.valueOf(p));
         }
         ed.apply();
+        if (proxySwitch != null) proxySwitch.settleTo(enabled);
         String msg = enabled
                 ? "已启用 HTTP 代理：" + host + ":" + p
-                + "\n\nHTTP 代理只作用于「直连 GitHub」（含 GitHub API 与直连签名链接）；其他镜像源始终直连网络，不受代理影响。"
+                + "\n\nHTTP 代理只作用于「直连 GitHub」（直连下载、直连 API 与直连签名链接）。选择镜像源时，公开仓库搜索优先使用所选镜像且不走代理。"
                 : "已关闭 HTTP 代理，直连 GitHub 将直接连接网络；其他镜像源不受影响。";
         new AlertDialog.Builder(this)
                 .setTitle("保存成功")

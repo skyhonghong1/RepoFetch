@@ -759,7 +759,7 @@ public class RepoSearchActivity extends Activity {
             showNeedDirDialog();
             return;
         }
-        startTask(t);
+        startTask(t, dialog);
     }
 
     private void showNeedDirDialog() {
@@ -817,6 +817,10 @@ public class RepoSearchActivity extends Activity {
     }
 
     private void startTask(LinkTarget target) {
+        startTask(target, null);
+    }
+
+    private void startTask(LinkTarget target, Dialog dialog) {
         if (!Prefs.hasDir(this)) {
             pendingTarget = target;
             showNeedDirDialog();
@@ -824,7 +828,9 @@ public class RepoSearchActivity extends Activity {
         }
         MirrorStore.Mirror m = MirrorStore.findSelected(this);
         dm.start(target, m, Prefs.dirUri(this));
-        toast("已开始下载：" + target.title());
+        String msg = "已添加下载 · " + target.title();
+        if (dialog != null && dialog.isShowing()) GlassToast.show(dialog, msg);
+        else toast(msg);
     }
 
     private int dp(int v) {

@@ -40,6 +40,9 @@ public class TaskStore {
                     t.partUri = o.optString("partUri", "");
                     t.status = o.optString("status", DownloadManager.PAUSED);
                     t.error = o.optString("error", "");
+                    t.autoRetries = Math.max(0, Math.min(DownloadManager.MAX_AUTO_RETRIES,
+                            o.optInt("autoRetries", 0)));
+                    t.retryPending = false;
                     t.total = o.optLong("total", -1);
                     t.done = o.optLong("done", 0);
                     t.createdAt = o.optLong("createdAt", 0);
@@ -57,6 +60,7 @@ public class TaskStore {
                     // 上次还在下载中的任务，重开后恢复为“已暂停”，不自动开跑；失败任务保留失败状态供重试
                     if (!DownloadManager.FAILED.equals(t.status)) {
                         t.status = DownloadManager.PAUSED;
+                        t.autoRetries = 0;
                     }
                     list.add(t);
                 }
@@ -111,6 +115,7 @@ public class TaskStore {
             o.put("partUri", t.partUri);
             o.put("status", t.status);
             o.put("error", t.error);
+            o.put("autoRetries", t.autoRetries);
             o.put("total", t.total);
             o.put("done", t.done);
             o.put("createdAt", t.createdAt);

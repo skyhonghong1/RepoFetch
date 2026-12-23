@@ -34,7 +34,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * 下载任务管理器：
  * - 多个未完成任务可同时下载，每个任务独立 8 线程分段（不满足条件时单线程）
  * - 暂停/继续/失败重试；继续和重试都按持久化的分段进度从 .part 续传
- * - 镜像失败不回退直连、不自动重试，等待用户点重试
+ * - 一次下载失败后最多自动重试 3 次；3 次仍失败才进入失败态，等待用户手动点重试
+ * - 镜像失败不回退直连、不自动换源
  * - 临时文件缺失/被删/移动或远端内容变化时从头重新下载
  * - 未完成任务数量不设上限，全部持久化保存
  */
@@ -46,6 +47,8 @@ public class DownloadManager {
 
     private static final long SEGMENT_MIN = 1024L * 1024L;
     private static final int SEGMENTS = 8;
+    public static final int MAX_AUTO_RETRIES = 3;
+    private static final long AUTO_RETRY_DELAY_MS = 1200L;
 
     public interface Listener {
         void onTasksChanged();
@@ -65,6 +68,10 @@ public class DownloadManager {
         public String partUri = "";
         public volatile String status = PAUSED;
         public volatile String error = "";
+        /** 当前这轮下载已经用掉的自动重试次数（0..MAX_AUTO_RETRIES）。 */
+        public volatile int autoRetries = 0;
+        /** 已失败，正在等待下一次自动重试的短暂倒计时。 */
+        public volatile boolean retryPending = false;
         public volatile long total = -1;
         public volatile long done = 0;
         public volatile long createdAt = 0;
@@ -362,6 +369,7 @@ public class DownloadManager {
             t.generation++;
             t.status = PAUSED;
             t.error = "";
+            t.retryPending = false;
             rt = runtimes.get(id);
             changed = true;
         }
@@ -389,6 +397,8 @@ public class DownloadManager {
             if (t == null || RUNNING.equals(t.status)) return;
             t.status = RUNNING;
             t.error = "";
+            t.autoRetries = 0;
+            t.retryPending = false;
             t.generation++;
             myGen = t.generation;
             old = runtimes.get(id);
@@ -558,7 +568,7 @@ public class DownloadManager {
             }
 
             if (rt.error.get() != null) {
-                if (isCurrent(t, gen)) failTask(t, gen, rt.error.get());
+                if (isCurrent(t, gen)) handleFailure(t, gen, mirror, rt.error.get());
                 return;
             }
             if (rt.shouldStop() || !isCurrent(t, gen)) {
@@ -587,7 +597,7 @@ public class DownloadManager {
             finishTask(t, gen);
         } catch (Exception e) {
             if (!rt.shouldStop() && isCurrent(t, gen)) {
-                failTask(t, gen, msgOf(e));
+                handleFailure(t, gen, mirror, msgOf(e));
             }
         } finally {
             if (handle != null) handle.close();
@@ -847,19 +857,58 @@ public class DownloadManager {
         return true;
     }
 
-    private void failTask(Task t, int gen, String msg) {
-        boolean changed = false;
+    /**
+     * 下载失败处理：保留 .part 与分段进度，最多自动重试 MAX_AUTO_RETRIES 次；
+     * 只有自动重试用尽后才进入 FAILED，界面这时才显示手动「重试」。
+     */
+    private void handleFailure(final Task t, final int gen, final MirrorStore.Mirror mirror, String msg) {
+        final String err = msg == null || msg.length() == 0 ? "下载失败" : msg;
+        final int nextGen;
+        final int retryNo;
+        final boolean scheduled;
         synchronized (lock) {
-            if (t.generation == gen && RUNNING.equals(t.status) && tasks.contains(t)) {
+            if (t.generation != gen || !RUNNING.equals(t.status) || !tasks.contains(t)) return;
+            t.error = err;
+            if (t.autoRetries < MAX_AUTO_RETRIES) {
+                t.autoRetries++;
+                retryNo = t.autoRetries;
+                t.retryPending = true;
+                t.generation++;
+                nextGen = t.generation;
+                scheduled = true;
+            } else {
+                t.retryPending = false;
                 t.status = FAILED;
-                t.error = msg == null || msg.length() == 0 ? "下载失败" : msg;
-                changed = true;
+                retryNo = t.autoRetries;
+                nextGen = t.generation;
+                scheduled = false;
             }
         }
-        if (changed) {
-            saveAll();
-            notifyChanged();
-            notifyMessage("下载失败：" + t.fileName + " · " + t.error);
+        saveAll();
+        notifyChanged();
+        if (scheduled) {
+            notifyMessage("下载失败，正在自动重试（" + retryNo + "/" + MAX_AUTO_RETRIES + "）：" + t.fileName);
+            main.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    synchronized (lock) {
+                        Task tt = findLocked(t.id);
+                        if (tt == null || tt.generation != nextGen || !RUNNING.equals(tt.status)) return;
+                        tt.retryPending = false;
+                        tt.error = "";
+                    }
+                    saveAll();
+                    notifyChanged();
+                    launcher.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            runTask(t.id, nextGen, mirror);
+                        }
+                    });
+                }
+            }, AUTO_RETRY_DELAY_MS);
+        } else {
+            notifyMessage("下载失败（已自动重试 " + MAX_AUTO_RETRIES + " 次）：" + t.fileName + " · " + err);
         }
     }
 

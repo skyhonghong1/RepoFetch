@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 public class ThemeUtil {
 
@@ -26,16 +27,28 @@ public class ThemeUtil {
         }
     }
 
+    private static final String TAG_STATIC_BACKDROP = "repofetch_static_backdrop";
+
     /**
-     * 在内容根布局最底层铺上会缓慢流动的液态玻璃背景（柔光团 + 光弧 + 泡泡），
-     * 上层 ScrollView 保持透明，半透明玻璃卡片与按钮便能透出后方流动的色彩。
+     * 在内容根布局最底层铺上静态液态玻璃背景图片（浅色/深色各一张，居中裁切），
+     * 不使用任何动画或动态绘制；上层 ScrollView 保持透明，半透明玻璃卡片能透出背景图的柔光与玻璃质感。
      */
     public static void installBackdrop(Activity a) {
         if (a == null) return;
         ViewGroup content = (ViewGroup) a.findViewById(android.R.id.content);
         if (content == null) return;
-        if (content.getChildCount() > 0 && content.getChildAt(0) instanceof LiquidBackdropView) return;
-        LiquidBackdropView backdrop = new LiquidBackdropView(a);
+        if (content.getChildCount() > 0) {
+            View first = content.getChildAt(0);
+            if (first != null && TAG_STATIC_BACKDROP.equals(first.getTag())) return;
+        }
+        ImageView backdrop = new ImageView(a);
+        backdrop.setTag(TAG_STATIC_BACKDROP);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        backdrop.setImageResource(isDark(a) ? R.drawable.bg_static_dark : R.drawable.bg_static_light);
+        backdrop.setContentDescription(null);
+        backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        backdrop.setClickable(false);
+        backdrop.setFocusable(false);
         content.addView(backdrop, 0, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View scroll = content.getChildCount() > 1 ? content.getChildAt(1) : null;

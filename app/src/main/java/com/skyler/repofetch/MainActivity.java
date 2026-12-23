@@ -389,9 +389,9 @@ public class MainActivity extends Activity {
                     ? "直连 github.com · 已启用 HTTP 代理（仅直连走代理）"
                     : "直连 github.com";
         } else if (m.kind == MirrorStore.KIND_DAO) {
-            hint = "通用镜像（去掉 https:// 拼接）· 失败后不会自动切换，需手动换源后点重试 · " + m.prefix;
+            hint = "通用镜像（去掉 https:// 拼接）· 下载失败自动重试最多 3 次 · " + m.prefix;
         } else {
-            hint = "通用前缀镜像 · 失败后不会自动切换，需手动换源后点重试 · " + m.prefix;
+            hint = "通用前缀镜像 · 下载失败自动重试最多 3 次 · " + m.prefix;
         }
         tvMirrorHint.setText(hint);
         tvMirrorHint.setVisibility(View.VISIBLE);
@@ -505,7 +505,7 @@ public class MainActivity extends Activity {
         }
         MirrorStore.Mirror m = MirrorStore.findSelected(this);
         dm.start(target, m, Prefs.dirUri(this));
-        toast("已开始下载：" + target.title());
+        toast("已添加下载 · " + target.title());
     }
 
     // ---------------- 下载任务 UI ----------------
@@ -562,18 +562,27 @@ public class MainActivity extends Activity {
             String status = t.status;
             String text;
             if (DownloadManager.RUNNING.equals(status)) {
-                text = "下载中 · " + Util.prettySize(t.done)
-                        + (t.total > 0 ? " / " + Util.prettySize(t.total) : "")
-                        + (t.segmented ? " · 8 线程" : " · 单线程");
-                long[] prev = speedTrack.get(t.id);
-                if (prev != null && now > prev[1] && t.done >= prev[0]) {
-                    double bps = (t.done - prev[0]) * 1000.0 / (now - prev[1]);
-                    if (bps >= 1) row.speed.setText(Util.prettySize((long) bps) + "/s");
-                    else row.speed.setText("");
-                } else {
+                if (t.retryPending) {
+                    text = "下载失败，正在自动重试（" + t.autoRetries + "/"
+                            + DownloadManager.MAX_AUTO_RETRIES + "）…";
                     row.speed.setText("");
+                    speedTrack.remove(t.id);
+                } else {
+                    text = "下载中 · " + Util.prettySize(t.done)
+                            + (t.total > 0 ? " / " + Util.prettySize(t.total) : "")
+                            + (t.segmented ? " · 8 线程" : " · 单线程")
+                            + (t.autoRetries > 0 ? " · 自动重试 " + t.autoRetries + "/"
+                            + DownloadManager.MAX_AUTO_RETRIES : "");
+                    long[] prev = speedTrack.get(t.id);
+                    if (prev != null && now > prev[1] && t.done >= prev[0]) {
+                        double bps = (t.done - prev[0]) * 1000.0 / (now - prev[1]);
+                        if (bps >= 1) row.speed.setText(Util.prettySize((long) bps) + "/s");
+                        else row.speed.setText("");
+                    } else {
+                        row.speed.setText("");
+                    }
+                    speedTrack.put(t.id, new long[]{t.done, now});
                 }
-                speedTrack.put(t.id, new long[]{t.done, now});
             } else if (DownloadManager.PAUSED.equals(status)) {
                 text = "已暂停 · " + Util.prettySize(t.done)
                         + (t.total > 0 ? " / " + Util.prettySize(t.total) : "")
@@ -581,7 +590,10 @@ public class MainActivity extends Activity {
                 row.speed.setText("");
                 speedTrack.remove(t.id);
             } else {
-                text = "失败：" + (t.error == null || t.error.length() == 0 ? "未知错误" : t.error);
+                String prefix = t.autoRetries >= DownloadManager.MAX_AUTO_RETRIES
+                        ? "已自动重试 " + DownloadManager.MAX_AUTO_RETRIES + " 次仍失败："
+                        : "失败：";
+                text = prefix + (t.error == null || t.error.length() == 0 ? "未知错误" : t.error);
                 if (t.done > 0 || t.total > 0) {
                     text += "\n已下载 " + Util.prettySize(t.done)
                             + (t.total > 0 ? " / " + Util.prettySize(t.total) : "");
