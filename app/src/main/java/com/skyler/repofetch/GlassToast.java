@@ -34,6 +34,7 @@ public final class GlassToast {
     private static final long DOWNLOAD_SHOW_MS = 1000L;
     public static final String MSG_DOWNLOAD_ADDED = "已添加下载";
 
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static Dialog sTopToastDialog;
 
     private GlassToast() {
@@ -92,7 +93,7 @@ public final class GlassToast {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             r.run();
         } else {
-            new Handler(Looper.getMainLooper()).post(r);
+            MAIN_HANDLER.post(r);
         }
     }
 
@@ -260,7 +261,7 @@ public final class GlassToast {
                 .setDuration(downloadStyle ? 240L : 280L)
                 .setInterpolator(new OvershootInterpolator(0.65f)).start();
 
-        final Handler handler = new Handler(Looper.getMainLooper());
+        final Handler handler = MAIN_HANDLER;
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {

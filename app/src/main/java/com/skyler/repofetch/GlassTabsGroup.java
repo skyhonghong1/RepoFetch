@@ -26,6 +26,7 @@ public class GlassTabsGroup extends RadioGroup {
     private final RectF animFrom = new RectF();
     private final RectF animTo = new RectF();
     private final RectF tmp = new RectF();
+    private final RectF targetRect = new RectF();
     private final float density;
 
     private final int lensTop;
@@ -114,11 +115,12 @@ public class GlassTabsGroup extends RadioGroup {
         int id = getCheckedRadioButtonId();
         boolean idChanged = id != lastId;
         View targetView = id == -1 ? null : findViewById(id);
-        RectF target = null;
+        boolean hasTarget = false;
         if (targetView != null && targetView.getWidth() > 0 && targetView.getHeight() > 0) {
-            target = new RectF(rectFor(targetView));
+            targetRect.set(rectFor(targetView));
+            hasTarget = true;
         }
-        if (target == null) {
+        if (!hasTarget) {
             if (idChanged) {
                 lastId = id;
                 applyTextColors(id);
@@ -127,24 +129,24 @@ public class GlassTabsGroup extends RadioGroup {
         }
         if (idChanged || current.isEmpty()) {
             if (lastId == Integer.MIN_VALUE || current.isEmpty()) {
-                current.set(target);
-                animFrom.set(target);
-                animTo.set(target);
+                current.set(targetRect);
+                animFrom.set(targetRect);
+                animTo.set(targetRect);
                 animating = false;
             } else {
                 animFrom.set(current);
-                animTo.set(target);
+                animTo.set(targetRect);
                 startLensAnimation();
             }
             lastId = id;
             applyTextColors(id);
-        } else if (!animating && (Math.abs(current.left - target.left) > 0.5f
-                || Math.abs(current.top - target.top) > 0.5f
-                || Math.abs(current.right - target.right) > 0.5f
-                || Math.abs(current.bottom - target.bottom) > 0.5f)) {
+        } else if (!animating && (Math.abs(current.left - targetRect.left) > 0.5f
+                || Math.abs(current.top - targetRect.top) > 0.5f
+                || Math.abs(current.right - targetRect.right) > 0.5f
+                || Math.abs(current.bottom - targetRect.bottom) > 0.5f)) {
             // 旋转屏幕 / 布局尺寸变化：透镜直接吸附到新的选中项
-            current.set(target);
-            animTo.set(target);
+            current.set(targetRect);
+            animTo.set(targetRect);
             invalidate();
         }
     }

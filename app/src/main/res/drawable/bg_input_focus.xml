@@ -15,7 +15,7 @@
     </item>
     <item android:left="2.5dp" android:top="2.5dp" android:right="2.5dp" android:bottom="3.5dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="315" android:startColor="?attr/tGlassSheen" android:endColor="@android:color/transparent" />
+            <gradient android:angle="315" android:startColor="?attr/tBtnSheen" android:endColor="@android:color/transparent" />
             <corners android:radius="22dp" />
         </shape>
     </item>
