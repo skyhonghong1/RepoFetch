@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 网络代理已开启状态徽章：绿色描边（浅色白底/深色纯黑底） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/tBtnGlassTop" />
+    <corners android:radius="999dp" />
+    <stroke android:width="1.2dp" android:color="?attr/tOk" />
+</shape>

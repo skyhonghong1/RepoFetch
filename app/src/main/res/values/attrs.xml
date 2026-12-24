@@ -13,6 +13,8 @@
     <attr name="tGlassShadow" format="color" />
     <attr name="tGlassDivider" format="color" />
     <attr name="tInputFill" format="color" />
+    <attr name="tReadOnlyTop" format="color" />
+    <attr name="tReadOnlyBottom" format="color" />
     <attr name="tBtnGlassTop" format="color" />
     <attr name="tBtnGlassBottom" format="color" />
     <attr name="tBtnStroke" format="color" />

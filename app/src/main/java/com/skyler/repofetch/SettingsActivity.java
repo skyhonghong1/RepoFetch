@@ -37,7 +37,7 @@ public class SettingsActivity extends Activity {
 
     private ScrollView svSettings;
     private LinearLayout llMirrors;
-    private TextView tvTestResult, tvDownloadDir, tvTokenStatus;
+    private TextView tvTestResult, tvDownloadDir, tvProxyStatus, tvTokenStatus;
     private EditText etName, etPrefix, etHost, etPort, etToken;
     private Button btnSaveProxy;
     private RadioGroup rgTheme;
@@ -94,6 +94,7 @@ public class SettingsActivity extends Activity {
         llMirrors = findViewById(R.id.ll_mirrors);
         tvTestResult = findViewById(R.id.tv_test_result);
         tvDownloadDir = findViewById(R.id.tv_download_dir);
+        tvProxyStatus = findViewById(R.id.tv_proxy_status);
         etName = findViewById(R.id.et_name);
         etPrefix = findViewById(R.id.et_prefix);
         etHost = findViewById(R.id.et_host);
@@ -411,6 +412,13 @@ public class SettingsActivity extends Activity {
         btnSaveProxy.setContentDescription(enabled
                 ? "HTTP 代理已开启，点击关闭并断开 HTTP 代理"
                 : "HTTP 代理已关闭，点击保存并开启 HTTP 代理");
+        if (tvProxyStatus != null) {
+            tvProxyStatus.setText(enabled ? "代理：已开启" : "代理：已关闭");
+            tvProxyStatus.setTextColor(Util.color(this, enabled ? R.attr.tOk : R.attr.tSub));
+            tvProxyStatus.setBackgroundResource(enabled ? R.drawable.bg_status_badge_on : R.drawable.bg_btn_outline_small);
+            tvProxyStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    enabled ? R.drawable.dot_status_on : R.drawable.dot_status_off, 0, 0, 0);
+        }
     }
 
     private void setupMirrorDrag() {

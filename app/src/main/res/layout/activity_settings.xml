@@ -163,7 +163,7 @@
                 android:id="@+id/tv_download_dir"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_input"
+                android:background="@drawable/bg_readonly"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:paddingTop="12dp"
@@ -347,11 +347,37 @@
             style="@style/Card"
             android:padding="16dp">
 
-            <TextView
-                style="@style/Label"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="网络代理" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="网络代理" />
+
+                <TextView
+                    android:id="@+id/tv_proxy_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:background="@drawable/bg_btn_outline_small"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:drawablePadding="5dp"
+                    android:drawableStart="@drawable/dot_status_off"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="代理：已关闭"
+                    android:textColor="?attr/tSub"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -498,7 +524,7 @@
             android:id="@+id/tv_about"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="安卓GitHub下载 1.9.1 · 仅支持 Android"
+            android:text="安卓GitHub下载 1.9.2 · 仅支持 Android"
             android:textColor="?attr/tSub"
             android:textSize="11sp"
             android:letterSpacing="0.03"
