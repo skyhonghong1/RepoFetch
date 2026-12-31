@@ -1,15 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 精致 12 齿齿轮：细齿、圆角描边与中心圆孔，替换原粗齿 Material 齿轮 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="0.3"
-        android:strokeLineJoin="round"
-        android:pathData="M10.58,4.94 L10.52,2.67 L11.11,2.59 L12.89,2.59 L13.48,2.67 L13.42,4.94 L14.30,5.18 L15.39,3.18 L15.93,3.41 L17.47,4.30 L17.95,4.66 L16.76,6.60 L17.40,7.24 L19.34,6.05 L19.70,6.53 L20.59,8.07 L20.82,8.61 L18.82,9.70 L19.06,10.58 L21.33,10.52 L21.41,11.11 L21.41,12.89 L21.33,13.48 L19.06,13.42 L18.82,14.30 L20.82,15.39 L20.59,15.93 L19.70,17.47 L19.34,17.95 L17.40,16.76 L16.76,17.40 L17.95,19.34 L17.47,19.70 L15.93,20.59 L15.39,20.82 L14.30,18.82 L13.42,19.06 L13.48,21.33 L12.89,21.41 L11.11,21.41 L10.52,21.33 L10.58,19.06 L9.70,18.82 L8.61,20.82 L8.07,20.59 L6.53,19.70 L6.05,19.34 L7.24,17.40 L6.60,16.76 L4.66,17.95 L4.30,17.47 L3.41,15.93 L3.18,15.39 L5.18,14.30 L4.94,13.42 L2.67,13.48 L2.59,12.89 L2.59,11.11 L2.67,10.52 L4.94,10.58 L5.18,9.70 L3.18,8.61 L3.41,8.07 L4.30,6.53 L4.66,6.05 L6.60,7.24 L7.24,6.60 L6.05,4.66 L6.53,4.30 L8.07,3.41 L8.61,3.18 L9.70,5.18 Z M8.85,12.00 A3.15,3.15 0 1,0 15.15,12.00 A3.15,3.15 0 1,0 8.85,12.00 Z" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M4,7h10M18,7h2M4,17h2M10,17h10M16,5v4M8,15v4" />
 </vector>

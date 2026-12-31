@@ -1,0 +1,25 @@
+<resources>
+    <color name="bg">#0A100F</color>
+    <color name="surface">#141C1A</color>
+    <color name="field">#0C1412</color>
+    <color name="ink">#E7F0EC</color>
+    <color name="muted">#8FA19A</color>
+    <color name="primary">#6FDCC0</color>
+    <color name="on_primary">#06241D</color>
+    <color name="tonal">#1F2D29</color>
+    <color name="accent">#C8F458</color>
+    <color name="on_accent">#122100</color>
+    <color name="hero_start">#10302A</color>
+    <color name="hero_end">#1A5043</color>
+    <color name="hero_text">#F2FBF6</color>
+    <color name="hero_muted">#9DBDB2</color>
+    <color name="track">#25322E</color>
+    <color name="progress">#5FD3B3</color>
+    <color name="danger">#FF8A7A</color>
+    <color name="danger_soft">#3A1F1C</color>
+    <color name="warning">#F0B657</color>
+    <color name="warning_soft">#362A14</color>
+    <color name="ripple">#33FFFFFF</color>
+    <color name="toast_bg">#E7F0EC</color>
+    <color name="toast_text">#0F1F1C</color>
+</resources>

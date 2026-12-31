@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+def keystorePath = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'com.skyler.repofetch'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.skyler.repofetch'
+        minSdk 24
+        targetSdk 34
+        versionCode 17
+        versionName '2.0.0'
+    }
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+        encoding 'UTF-8'
+    }
+}
