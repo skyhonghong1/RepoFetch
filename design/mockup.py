@@ -2,10 +2,10 @@
 def bar(*v, c='#14A07F'):
     return '<div class="bar">'+''.join(f'<i><b style="width:{x}%;background:{c}"></b></i>' for x in v)+'</div>'
 head='<div class="head"><div><h1>RepoFetch</h1><small>安卓GitHub下载</small></div><span>⌕&nbsp;&nbsp;⚙</span></div>'
-home=head+'''<div class="hero"><h2>粘贴直链，<br>八线并取。</h2><div class="field">Release 资源下载链接</div>
+home=head+'''<div class="hero"><h2>粘贴直链，<br>多线并取。</h2><div class="field">Release 资源下载链接</div>
 <div class="row"><span class="paste">粘贴</span><span class="btn lime">解析并下载</span></div><small>● 当前线路：gh-proxy.org　切换 ›</small></div>
 <div class="pill">保存到　内部存储/Download/RepoFetch　更改 ›</div><div class="seg"><b>任务 2</b><span>记录 14</span></div>
-<div class="card"><div class="line"><h3>app-arm64-v8a.apk</h3><em>62%</em></div><small>example/player · v3.1.0</small>'''+bar(80,64,72,55,90,40,48,47)+'''<small>下载中 · 26.1 MB / 42.0 MB · 8 线程 · 5.4 MB/s</small><div class="end"><span>删除</span><span class="btn tonal">暂停</span></div></div>
+<div class="card"><div class="line"><h3>app-arm64-v8a.apk</h3><em>62%</em></div><small>example/player · v3.1.0</small>'''+bar(80,64,72,55,90,40,48,47)+'''<small>下载中 · 26.1 MB / 42.0 MB · 32 线程 · 5.4 MB/s</small><div class="end"><span>删除</span><span class="btn tonal">暂停</span></div></div>
 <div class="card"><div class="line"><h3>notes-release.apk</h3><em>31%</em></div><small>example/notes · v1.4</small>'''+bar(31,c='#C0392B')+'''<small class="red">已自动重试 3 次仍失败：文件不存在或链接已失效（HTTP 404）</small><div class="end"><span>删除</span><span class="btn fill">重试</span></div></div>'''
 def repo(n,d,m): return f'<div class="card"><h3>{n}</h3><small>{d}</small><p class="meta">{m}</p></div>'
 search='<h4>‹　搜索仓库</h4><div class="row"><div class="input">player</div><span class="btn fill">搜索</span></div><div class="seg"><b>全范围</b><span>我 Star 的</span><span>我创建的</span></div><p class="note">共 1280 个公开仓库，已加载 30　　刷新</p>'+repo('example/player','轻量级本地音视频播放器','★ 8421　● Kotlin')+repo('sample/music-player','Material 风格音乐播放器','★ 2310　● Java')+repo('demo/tv-player','面向电视的直播播放器','★ 977　● Kotlin')+repo('acme/player-core','可嵌入的播放内核','★ 512　● C++')

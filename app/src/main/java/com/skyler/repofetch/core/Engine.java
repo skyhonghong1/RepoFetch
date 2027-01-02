@@ -7,9 +7,14 @@ import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -17,6 +22,17 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class Engine {
     public static final int MAX_RETRY = 3;
     private static final long SEGMENT_MIN = 1024 * 1024;
+    private static final int BLOCK_RECONNECTS = 2;
+
+    /** 可调参数；默认值用于正式版本，测试会调小。 */
+    public static final class Tuning {
+        public int connections = Task.DEFAULT_CONNECTIONS;
+        /** 分裂后每块至少这么大。 */
+        public long minSplit = 128 * 1024;
+        /** 连接建立这么久之后才评判快慢。 */
+        public long slowAfterMillis = 6000;
+        public long tickMillis = 600;
+    }
 
     /** .part 文件抽象。 */
     public interface Part {
@@ -42,10 +58,16 @@ public final class Engine {
     private final Host host;
     private final String userAgent;
     private final long retryDelay;
+    private final Tuning tuning;
     private volatile boolean cancelled;
     private final Set<HttpURLConnection> open = Collections.synchronizedSet(new HashSet<>());
 
     public Engine(Task task, Part part, Host host, String userAgent, long retryDelay) {
+        this(task, part, host, userAgent, retryDelay, new Tuning());
+    }
+
+    public Engine(Task task, Part part, Host host, String userAgent, long retryDelay, Tuning tuning) {
+        this.tuning = tuning;
         this.task = task; this.part = part; this.host = host;
         this.userAgent = userAgent; this.retryDelay = retryDelay;
     }
@@ -130,29 +152,23 @@ public final class Engine {
         for (int hop = 0; hop < 8; hop++) {
             URL u = new URL(url);
             HttpURLConnection c = (HttpURLConnection) u.openConnection(proxy);
-            boolean keep = false;
-            try {
-                open.add(c);
-                if (cancelled) throw new Fail("已取消");
-                c.setInstanceFollowRedirects(false);
-                c.setConnectTimeout(15000);
-                c.setReadTimeout(30000);
-                c.setRequestProperty("User-Agent", userAgent);
-                c.setRequestProperty("Accept-Encoding", "identity");
-                if (range != null) c.setRequestProperty("Range", range);
-                int code = c.getResponseCode();
-                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                    String next = c.getHeaderField("Location");
-                    if (next == null) throw new Fail("重定向缺少目标地址");
-                    url = new URL(u, next).toString();
-                    continue;
-                }
-                keep = true;
-                return c;
-            } finally {
-                // getResponseCode 抛异常、取消或重定向时都必须关闭连接，避免连接泄漏。
-                if (!keep) done(c);
+            open.add(c);
+            if (cancelled) throw new Fail("已取消");
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", userAgent);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            if (range != null) c.setRequestProperty("Range", range);
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String next = c.getHeaderField("Location");
+                done(c);
+                if (next == null) throw new Fail("重定向缺少目标地址");
+                url = new URL(u, next).toString();
+                continue;
             }
+            return c;
         }
         throw new Fail("重定向次数过多");
     }
@@ -194,23 +210,17 @@ public final class Engine {
         }
 
         boolean havePart = part.open(task);
-        boolean basicResume = havePart && task.downloaded > 0 && total > 0 && total == task.total;
-        if (basicResume && !ranged && task.ranged)
-            throw new Fail("服务器不再支持断点续传；可换回原镜像，或删除任务后重新下载");
-        boolean resume = basicResume && ranged && validProgress(task, total, ranged);
-        if (resume) {
-            try {
-                if (part.length() < task.downloaded) resume = false;
-            } catch (IOException e) {
-                resume = false;
-            }
-        }
+        boolean resume = havePart && task.downloaded > 0 && total > 0 && total == task.total && covers(task.blocks, total);
         if (resume && sourceHost.equals(task.sourceHost))
             resume = etag.equals(task.etag) && modified.equals(task.lastModified);
+        if (resume && !ranged) {
+            if (task.ranged) throw new Fail("服务器不再支持断点续传；可换回原镜像，或删除任务后重新下载");
+            resume = false;
+        }
         if (name != null && !resume) task.fileName = FileNames.sanitize(name);
         if (!resume) {
             part.create(task);
-            task.segDone = new long[ranged && total >= SEGMENT_MIN ? Task.PARTS : 1];
+            task.blocks = plan(total, ranged);
             task.downloaded = 0;
         }
         task.total = total;
@@ -230,55 +240,224 @@ public final class Engine {
         }
     }
 
-    /** 校验持久化的分段进度，避免损坏/旧版不兼容的 segDone 造成越界写入或静默数据损坏。 */
-    private static boolean validProgress(Task task, long total, boolean ranged) {
-        long[] s = task.segDone;
-        if (s == null || s.length == 0) return false;
-        long sum = 0;
-        if (s.length == 1) {
-            if (s[0] < 0 || s[0] > total) return false;
-            sum = s[0];
-        } else if (s.length == Task.PARTS) {
-            if (!ranged || !task.ranged || total < SEGMENT_MIN) return false;
-            for (int i = 0; i < s.length; i++) {
-                long len = task.segEnd(i) - task.segStart(i) + 1;
-                if (s[i] < 0 || s[i] > len) return false;
-                sum += s[i];
-            }
-        } else {
-            return false;
+    private Task.Block[] plan(long total, boolean ranged) {
+        int n = 1;
+        if (ranged && total >= SEGMENT_MIN)
+            n = (int) Math.max(1, Math.min(tuning.connections, total / tuning.minSplit));
+        Task.Block[] list = new Task.Block[n];
+        for (int i = 0; i < n; i++) {
+            long start = total > 0 ? total / n * i : 0;
+            long end = total < 0 ? -1 : i == n - 1 ? total - 1 : total / n * (i + 1) - 1;
+            list[i] = new Task.Block(start, end, 0);
         }
-        return sum == task.downloaded;
+        return list;
+    }
+
+    /** 分块必须无缝覆盖整个文件，否则从头下载。 */
+    private static boolean covers(Task.Block[] list, long total) {
+        Task.Block[] sorted = list.clone();
+        Arrays.sort(sorted, (a, b) -> Long.compare(a.start, b.start));
+        long next = 0;
+        for (Task.Block b : sorted) {
+            if (b.start != next || b.end < b.start || b.done < 0 || b.done > b.end - b.start + 1) return false;
+            next = b.end + 1;
+        }
+        return next == total;
+    }
+
+    /** 一条连接正在处理的分块。字段由 lock 或 volatile 保护。 */
+    private static final class Worker {
+        Task.Block block;
+        /** 已从网络取走、准备写盘的字节数（>= block.done）。 */
+        long claimed;
+        volatile HttpURLConnection connection;
+        volatile boolean reconnect;
+        volatile long received, since;
+        long lastReceived;
+        double speed = -1;
+        Thread thread;
+    }
+
+    /** 服务器拒绝了这条连接（限流）。 */
+    private static final class Throttled extends IOException {
+        final int code;
+        Throttled(int code) { this.code = code; }
+    }
+
+    private final Object lock = new Object();
+
+    private final class Pool {
+        final String url;
+        final boolean ranged;
+        final AtomicReference<Exception> failure = new AtomicReference<>();
+        final List<Worker> workers = new ArrayList<>();
+        final Set<Task.Block> busy = new HashSet<>();
+        final Map<Task.Block, Integer> reconnects = new HashMap<>();
+        int limit;
+        /** 最近一次多连接时的中位速度，尾段只剩一两条连接时仍以它为参照。 */
+        double typical;
+
+        Pool(String url, boolean ranged) {
+            this.url = url;
+            this.ranged = ranged;
+            this.limit = ranged ? tuning.connections : 1;
+        }
+
+        boolean stopping() { return cancelled || failure.get() != null; }
+
+        /** 调用方持有 lock。先领空闲分块，没有就把剩余最多的分块对半分。 */
+        Task.Block next() {
+            for (Task.Block b : task.blocks) if (!busy.contains(b) && !b.finished()) return b;
+            if (!ranged || task.total <= 0) return null;
+            Worker victim = null;
+            long most = 0;
+            for (Worker w : workers) {
+                if (w.block == null) continue;
+                long left = w.block.end - (w.block.start + w.claimed) + 1;
+                if (left > most) {
+                    most = left;
+                    victim = w;
+                }
+            }
+            if (victim == null || most < tuning.minSplit * 2) return null;
+            Task.Block old = victim.block;
+            long middle = old.start + victim.claimed + most / 2;
+            Task.Block fresh = new Task.Block(middle, old.end, 0);
+            synchronized (task) { // 与 saveBlocks 互斥，避免存下有缺口的快照
+                old.end = middle - 1;
+                Task.Block[] list = Arrays.copyOf(task.blocks, task.blocks.length + 1);
+                list[list.length - 1] = fresh;
+                task.blocks = list;
+            }
+            return fresh;
+        }
+
+        /** 补足连接数。 */
+        void fill() {
+            synchronized (lock) {
+                while (!stopping() && workers.size() < limit) {
+                    Task.Block b = next();
+                    if (b == null) return;
+                    Worker w = new Worker();
+                    take(w, b);
+                    workers.add(w);
+                    w.thread = new Thread(() -> work(w), "download-block");
+                    w.thread.start();
+                }
+            }
+        }
+
+        private void take(Worker w, Task.Block b) {
+            busy.add(b);
+            w.block = b;
+            w.claimed = b.done;
+        }
+
+        private void work(Worker w) {
+            try {
+                while (!stopping()) {
+                    try {
+                        fetch(this, w);
+                    } catch (Throttled e) {
+                        synchronized (lock) {
+                            // 还有别的连接在工作就降低并发，否则按失败处理
+                            if (workers.size() > 1) {
+                                busy.remove(w.block);
+                                w.block = null;
+                                workers.remove(w); // 立即移出，同时被拒的连接才能逐个累减
+                                limit = workers.size();
+                                return;
+                            }
+                        }
+                        throw new Fail(httpError(e.code));
+                    } catch (Fail e) {
+                        throw e;
+                    } catch (IOException e) {
+                        if (stopping()) return;
+                        if (!w.reconnect) {
+                            synchronized (lock) {
+                                int used = reconnects.containsKey(w.block) ? reconnects.get(w.block) : 0;
+                                if (!ranged || used >= BLOCK_RECONNECTS || workers.size() < 2) throw e;
+                                reconnects.put(w.block, used + 1);
+                            }
+                        }
+                    }
+                    synchronized (lock) {
+                        w.claimed = w.block.done;
+                        if (w.reconnect || !w.block.finished()) {
+                            w.reconnect = false;
+                            continue; // 同一分块从当前位置重连
+                        }
+                        busy.remove(w.block);
+                        w.block = null;
+                        Task.Block b = workers.size() <= limit ? next() : null;
+                        if (b == null) return;
+                        take(w, b);
+                    }
+                }
+            } catch (Exception e) {
+                if (!cancelled) failure.compareAndSet(null, e);
+            } finally {
+                synchronized (lock) {
+                    if (w.block != null) busy.remove(w.block);
+                    w.block = null;
+                    workers.remove(w);
+                }
+            }
+        }
+
+        /** 找出明显拖后腿的连接，让它在同一线路上重新连接。 */
+        void dropSlow(long now, long elapsed) {
+            synchronized (lock) {
+                List<Double> speeds = new ArrayList<>();
+                for (Worker w : workers) {
+                    long got = w.received;
+                    double sample = (got - w.lastReceived) * 1000.0 / Math.max(1, elapsed);
+                    w.speed = w.speed < 0 ? sample : w.speed * 0.6 + sample * 0.4;
+                    w.lastReceived = got;
+                    speeds.add(w.speed);
+                }
+                if (!ranged) return;
+                if (speeds.size() >= 3) {
+                    Collections.sort(speeds);
+                    typical = speeds.get(speeds.size() / 2);
+                }
+                if (typical <= 0) return;
+                for (Worker w : workers) {
+                    HttpURLConnection c = w.connection;
+                    if (c == null || w.block == null || w.reconnect || now - w.since < tuning.slowAfterMillis) continue;
+                    long left = w.block.end - (w.block.start + w.claimed) + 1;
+                    if (left >= tuning.minSplit && w.speed < typical / 4) {
+                        w.reconnect = true;
+                        new Thread(c::disconnect, "reconnect").start();
+                        return; // 每次只重连一条
+                    }
+                }
+            }
+        }
     }
 
     private void transfer(String url, boolean ranged) throws IOException {
-        final int n = task.segDone.length;
-        final AtomicReference<Exception> failure = new AtomicReference<>();
-        Thread[] threads = new Thread[n];
-        for (int i = 0; i < n; i++) {
-            final int index = i;
-            threads[i] = new Thread(() -> {
-                try {
-                    segment(url, index, ranged, failure);
-                } catch (Exception e) {
-                    failure.compareAndSet(null, e);
-                }
-            }, "segment-" + i);
-            threads[i].start();
-        }
+        Pool pool = new Pool(url, ranged);
+        pool.fill();
         long lastBytes = task.downloaded, lastTime = System.currentTimeMillis();
-        boolean alive = true;
-        while (alive) {
-            alive = false;
-            for (Thread t : threads) {
-                try { t.join(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-                if (t.isAlive()) { alive = true; break; }
+        while (true) {
+            Thread first;
+            synchronized (lock) {
+                if (pool.workers.isEmpty()) {
+                    pool.fill();
+                    if (pool.workers.isEmpty()) break;
+                }
+                first = pool.workers.get(0).thread;
+                task.connections = pool.workers.size();
             }
-            if (failure.get() != null || cancelled) {
-                disconnectAll();
-            }
+            try { first.join(Math.min(100, tuning.tickMillis)); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            if (pool.stopping()) disconnectAll();
             long now = System.currentTimeMillis();
-            if (alive && now - lastTime >= 600) {
+            if (now - lastTime >= tuning.tickMillis) {
+                pool.dropSlow(now, now - lastTime);
+                pool.fill();
                 task.sumProgress();
                 task.speed = Math.max(0, (task.downloaded - lastBytes) * 1000 / (now - lastTime));
                 lastBytes = task.downloaded;
@@ -286,27 +465,35 @@ public final class Engine {
                 host.changed(task);
             }
         }
+        task.connections = 0;
         task.sumProgress();
         task.speed = 0;
         host.changed(task);
-        Exception e = failure.get();
+        Exception e = pool.failure.get();
         if (e != null && !cancelled) {
             if (e instanceof IOException) throw (IOException) e;
             throw new IOException(e);
         }
     }
 
-    private void segment(String url, int i, boolean ranged, AtomicReference<Exception> failure) throws IOException {
+    private void fetch(Pool pool, Worker w) throws IOException {
+        Task.Block block = w.block;
         long total = task.total;
-        long done = task.segDone[i];
-        long start = total > 0 ? task.segStart(i) : 0;
-        long end = total > 0 ? task.segEnd(i) : -1;
-        if (total > 0 && done >= end - start + 1) return;
-        long from = start + done;
-        String range = ranged && (task.segDone.length > 1 || done > 0) ? "bytes=" + from + "-" + end : null;
-        HttpURLConnection c = connect(url, range);
+        long from, end;
+        synchronized (lock) {
+            from = block.start + block.done;
+            w.claimed = block.done;
+            end = block.end;
+        }
+        if (block.finished()) return;
+        boolean whole = from == 0 && end == total - 1;
+        String range = pool.ranged && !whole ? "bytes=" + from + "-" + end : null;
+        HttpURLConnection c = connect(pool.url, range);
         try {
+            w.since = System.currentTimeMillis();
+            w.connection = c;
             int code = c.getResponseCode();
+            if (code == 429 || code == 503 || code == 403) throw new Throttled(code);
             if (range != null) {
                 if (code != 206) throw new Fail(code >= 400 ? httpError(code) : "服务器未按请求范围返回数据");
                 if (!header(c, "Content-Range").equals("bytes " + from + "-" + end + "/" + total))
@@ -314,19 +501,31 @@ public final class Engine {
             } else if (code != 200) {
                 throw new Fail(httpError(code));
             }
-            long left = total >= 0 ? end - from + 1 : Long.MAX_VALUE;
             byte[] buf = new byte[64 * 1024];
             try (InputStream in = c.getInputStream()) {
-                while (left > 0 && !cancelled && failure.get() == null) {
-                    int r = in.read(buf, 0, (int) Math.min(buf.length, left));
+                while (!pool.stopping() && !w.reconnect) {
+                    int r = in.read(buf);
                     if (r < 0) break;
-                    part.write(start + task.segDone[i], buf, r);
-                    task.segDone[i] += r; // 每个下标只有一个线程写
-                    left -= r;
+                    int take;
+                    long position;
+                    synchronized (lock) {
+                        position = block.start + w.claimed;
+                        // block.end 可能已被别的连接分走后半段
+                        take = block.end < 0 ? r : (int) Math.max(0, Math.min(r, block.end - position + 1));
+                        w.claimed += take;
+                    }
+                    if (take > 0) {
+                        part.write(position, buf, take);
+                        block.done += take; // 一个分块同一时刻只有一条连接
+                        w.received += take;
+                    }
+                    if (take < r || block.finished()) break;
                 }
             }
-            if (total >= 0 && left > 0 && !cancelled && failure.get() == null) throw new Fail("连接中断，数据不完整");
+            if (total >= 0 && !block.finished() && !pool.stopping() && !w.reconnect)
+                throw new Fail("连接中断，数据不完整");
         } finally {
+            w.connection = null;
             done(c);
         }
     }

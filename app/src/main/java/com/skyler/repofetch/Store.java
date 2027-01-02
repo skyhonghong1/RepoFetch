@@ -102,6 +102,20 @@ public final class Store {
         e.apply();
     }
 
+    // ---- 并发连接数 ----
+    public int connections() {
+        int n = p.getInt("connections", Task.DEFAULT_CONNECTIONS);
+        return n == 8 || n == 16 ? n : Task.DEFAULT_CONNECTIONS;
+    }
+
+    public void setConnections(int n) { p.edit().putInt("connections", n).apply(); }
+
+    private static long[] longs(JSONArray a) throws JSONException {
+        long[] v = new long[a.length()];
+        for (int i = 0; i < v.length; i++) v[i] = a.getLong(i);
+        return v;
+    }
+
     // ---- 任务 ----
     public List<Task> loadTasks() {
         List<Task> out = new ArrayList<>();
@@ -126,10 +140,11 @@ public final class Store {
                 if (t.state != Task.FAILED) t.state = Task.PAUSED; // 重启后绝不自动开始
                 t.total = o.optLong("total", -1);
                 t.downloaded = o.optLong("downloaded");
-                JSONArray s = o.optJSONArray("segments");
-                if (s != null) {
-                    t.segDone = new long[s.length()];
-                    for (int j = 0; j < s.length(); j++) t.segDone[j] = s.getLong(j);
+                JSONArray blocks = o.optJSONArray("blocks");
+                if (blocks != null) t.loadBlocks(longs(blocks));
+                else {
+                    JSONArray old = o.optJSONArray("segments");
+                    if (old != null) t.loadEqualSegments(longs(old));
                 }
                 t.ranged = o.optBoolean("ranged");
                 t.etag = o.optString("etag");
@@ -150,13 +165,13 @@ public final class Store {
         try {
             for (Task t : tasks) {
                 JSONArray s = new JSONArray();
-                for (long v : t.segDone) s.put(v);
+                for (long v : t.saveBlocks()) s.put(v);
                 a.put(new JSONObject().put("id", t.id).put("url", t.url).put("fileName", t.fileName)
                         .put("owner", t.owner).put("repo", t.repo).put("tag", t.tag)
                         .put("treeUri", t.treeUri).put("dirName", t.dirName)
                         .put("partUri", t.partUri).put("partName", t.partName)
                         .put("mirror", t.mirrorPrefix).put("strip", t.stripScheme).put("state", t.state)
-                        .put("total", t.total).put("downloaded", t.downloaded).put("segments", s)
+                        .put("total", t.total).put("downloaded", t.downloaded).put("blocks", s)
                         .put("ranged", t.ranged).put("etag", t.etag).put("modified", t.lastModified)
                         .put("host", t.sourceHost).put("error", t.error).put("retry", t.retry));
             }

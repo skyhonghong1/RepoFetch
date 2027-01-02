@@ -60,7 +60,7 @@ final class HomePage {
         hero.setBackground(bg);
         int hp = Kit.dp(a, 20);
         hero.setPadding(hp, hp, hp, hp);
-        hero.addView(Kit.text(a, "粘贴直链，\n八线并取。", 24, R.color.hero_text, true));
+        hero.addView(Kit.text(a, "粘贴直链，\n多线并取。", 24, R.color.hero_text, true));
         EditText[] e = new EditText[1];
         LinearLayout box = Kit.input(a, "Release 资源下载链接", e);
         input = e[0];
@@ -193,7 +193,8 @@ final class HomePage {
             percent.setText(t.total > 0 ? (t.downloaded * 100 / t.total) + "%" : "");
             bar.set(t);
             String size = Fmt.size(t.downloaded) + " / " + Fmt.size(t.total);
-            String mode = t.segDone.length == 0 ? "连接中" : t.segDone.length > 1 ? "8 线程" : "单线程";
+            String mode = t.blocks.length == 0 || t.connections == 0 ? "连接中"
+                    : t.blocks.length > 1 ? t.connections + " 线程" : "单线程";
             String s;
             if (t.state == Task.PAUSED) s = "已暂停 · " + size;
             else if (t.state == Task.FAILED)

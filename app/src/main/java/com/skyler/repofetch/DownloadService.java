@@ -22,7 +22,7 @@ public class DownloadService extends Service {
         @Override public void run() {
             Downloads d = ((App) getApplication()).downloads;
             if (!d.active()) {
-                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopForeground(true);
                 stopSelf();
                 return;
             }

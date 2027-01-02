@@ -50,6 +50,18 @@ final class SettingsPage {
         c.addView(folder, Kit.full(a, 6));
         c.addView(Kit.button(a, "选择文件夹", Kit.TONAL, v -> a.pickDirectory()), Kit.full(a, 10));
 
+        c = section(page, "下载线程数");
+        c.addView(Kit.text(a, "对新开始或继续的任务生效。镜像拒绝过多连接时会自动减少。", 12, R.color.muted, false));
+        final int[] choices = {8, 16, 32};
+        final Kit.Segmented[] threads = new Kit.Segmented[1];
+        threads[0] = new Kit.Segmented(a, new String[]{"8", "16", "32"}, i -> {
+            a.app.store.setConnections(choices[i]);
+            threads[0].select(i);
+        });
+        int current = a.app.store.connections();
+        threads[0].select(current == 8 ? 0 : current == 16 ? 1 : 2);
+        c.addView(threads[0].view, Kit.full(a, 8));
+
         c = section(page, "下载线路");
         c.addView(Kit.text(a, "点按选用 · 长按拖动排序", 12, R.color.muted, false));
         mirrorList = Kit.col(a);

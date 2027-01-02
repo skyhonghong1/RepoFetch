@@ -31,8 +31,6 @@ public class App extends Application {
         userAgent = "RepoFetch/" + version + " (Android)";
         store = new Store(this);
         vault = new TokenVault(this, store);
-        LegacyMigration.migrate(this, store);
-        LegacyMigration.migrateTokenStore(this, store, vault);
         api = new GitHubApi(this);
         downloads = new Downloads(this);
         migrateLegacyToken();
@@ -52,10 +50,7 @@ public class App extends Application {
         });
     }
 
-    public void notice(String m) { main.post(() -> {
-        if (ui != null) ui.notice(m);
-        else android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show();
-    }); }
+    public void notice(String m) { main.post(() -> { if (ui != null) ui.notice(m); }); }
 
     public void refresh() { main.post(() -> { if (ui != null) ui.refresh(); }); }
 }

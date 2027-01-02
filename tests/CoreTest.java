@@ -16,6 +16,11 @@ public class CoreTest {
     static volatile String mode = "ok";
     static volatile String etag = "\"v1\"";
 
+    static final java.util.concurrent.atomic.AtomicInteger slowHits = new java.util.concurrent.atomic.AtomicInteger();
+    static final java.util.concurrent.atomic.AtomicInteger active = new java.util.concurrent.atomic.AtomicInteger();
+
+    static final java.util.concurrent.atomic.AtomicInteger rejected = new java.util.concurrent.atomic.AtomicInteger();
+
     static class Mem implements Engine.Part {
         byte[] b; int size;
         public boolean open(Task t) { return b != null; }
@@ -65,23 +70,43 @@ public class CoreTest {
                 from = Integer.parseInt(p[0]); to = Integer.parseInt(p[1]); code = 206;
                 x.getResponseHeaders().set("Content-Range", "bytes " + from + "-" + to + "/" + DATA.length);
             }
+            boolean probe = to == 0;
+            if (mode.equals("limit") && !probe) {
+                if (active.incrementAndGet() > 4) { active.decrementAndGet(); rejected.incrementAndGet(); x.sendResponseHeaders(429, -1); x.close(); return; }
+                try { Thread.sleep(40); } catch (InterruptedException ignored) {}
+            }
             x.sendResponseHeaders(code, to - from + 1);
             int n = to - from + 1;
             if (mode.equals("cut") && n > 1) n /= 2;
             try {
-                x.getResponseBody().write(DATA, from, n);
+                if (mode.equals("slowOne") && !probe && from > 0 && slowHits.getAndIncrement() == 0) {
+                    for (int i = 0; i < n; i += 1024) {
+                        x.getResponseBody().write(DATA, from + i, Math.min(1024, n - i));
+                        x.getResponseBody().flush();
+                        Thread.sleep(100);
+                    }
+                } else {
+                    if (mode.equals("slowOne") && !probe)
+                        for (int i = 0; i < n; i += 16384) {
+                            x.getResponseBody().write(DATA, from + i, Math.min(16384, n - i));
+                            x.getResponseBody().flush();
+                            Thread.sleep(8);
+                        }
+                    else x.getResponseBody().write(DATA, from, n);
+                }
                 x.getResponseBody().flush();
-            } catch (IOException ignored) {}
+            } catch (IOException | InterruptedException ignored) {}
+            if (mode.equals("limit") && !probe) active.decrementAndGet();
             x.close();
         });
         s.start();
         String base = "http://127.0.0.1:" + s.getAddress().getPort();
 
         Task t = task(base); Mem m = new Mem();
-        check(run(t, m) && m.matches() && t.segDone.length == 8 && t.fileName.equals("real.apk"), "8 段下载");
+        check(run(t, m) && m.matches() && t.blocks.length >= 24 && t.fileName.equals("real.apk"), "32 连接下载");
 
         mode = "norange"; t = task(base); m = new Mem();
-        check(run(t, m) && m.matches() && t.segDone.length == 1, "单线程下载");
+        check(run(t, m) && m.matches() && t.blocks.length == 1, "单线程下载");
 
         mode = "404"; states.clear(); t = task(base); m = new Mem();
         check(!run(t, m) && t.state == Task.FAILED && t.retry == 3 && t.error.contains("404"), "重试 3 次后失败");
@@ -105,6 +130,43 @@ public class CoreTest {
         mode = "cut"; t = task(base); m = new Mem(); run(t, m);
         mode = "ok"; m.b = null;
         check(run(t, m) && m.matches(), ".part 丢失后重新下载");
+
+        // 一条连接极慢：应触发分裂与重连，整体仍快速完成
+        mode = "slowOne"; slowHits.set(0); t = task(base); m = new Mem();
+        Engine.Tuning tune = new Engine.Tuning();
+        tune.connections = 8; tune.minSplit = 32 * 1024; tune.slowAfterMillis = 300; tune.tickMillis = 100;
+        long began = System.currentTimeMillis();
+        check(new Engine(t, m, HOST, "t", 10, tune).run() && m.matches() && t.retry == 0, "慢连接场景内容正确");
+        long took = System.currentTimeMillis() - began;
+        check(t.blocks.length > 8 && took < 6000, "动态分块与重连 blocks=" + t.blocks.length + " ms=" + took);
+
+        // 分块太小无法分裂时，只能靠重连摆脱慢连接（不重连需约 38 秒）
+        slowHits.set(0); t = task(base); m = new Mem();
+        tune.minSplit = 200 * 1024;
+        began = System.currentTimeMillis();
+        check(new Engine(t, m, HOST, "t", 10, tune).run() && m.matches() && t.blocks.length == 8, "慢连接重连内容正确");
+        took = System.currentTimeMillis() - began;
+        check(took < 8000, "慢连接重连 ms=" + took);
+
+        // 服务器最多接受 4 条并发：应自动降并发而不是失败
+        mode = "limit"; t = task(base); m = new Mem();
+        rejected.set(0);
+        check(run(t, m) && m.matches() && t.retry == 0, "限流时降并发 retry=" + t.retry + " " + t.error);
+        check(rejected.get() <= 40, "被拒次数受控 " + rejected.get());
+
+        // 分块进度保存、读回、续传
+        mode = "cut"; etag = "\"v3\""; t = task(base); m = new Mem(); run(t, m);
+        long[] saved = t.saveBlocks();
+        t.loadBlocks(saved);
+        mode = "ok";
+        check(run(t, m) && m.matches(), "分块读回后续传");
+
+        // 2.0.0 的 8 段进度可继续使用
+        Task old = task(base); old.total = DATA.length; old.etag = etag; old.ranged = true; old.sourceHost = "127.0.0.1";
+        long[] eight = new long[8]; eight[0] = 1000; eight[7] = 5000;
+        old.loadEqualSegments(eight); old.sumProgress();
+        m = new Mem(); m.b = DATA.clone(); m.size = DATA.length;
+        check(run(old, m) && m.matches(), "旧版分段进度");
 
         s.stop(0);
         System.out.println("passed=" + passed + " failed=" + failed);

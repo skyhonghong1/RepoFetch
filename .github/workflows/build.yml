@@ -18,7 +18,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Core tests
-        run: sh ./run-tests.sh
+        run: sh ./run-tests.sh && node cloudflare-worker/test.mjs
       - name: Debug build and lint
         run: sh ./gradlew assembleDebug lintDebug
       - uses: actions/upload-artifact@v4

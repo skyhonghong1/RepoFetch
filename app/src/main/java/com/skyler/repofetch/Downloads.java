@@ -40,18 +40,13 @@ public final class Downloads {
     private void save() { app.store.saveTasks(tasks); }
 
     public void add(LinkParser.Result link) {
-        add(link, link.owner, link.repo, link.tag);
-    }
-
-    /** 允许调用方补充仓库信息（例如 Release 列表里拿到的签名直链没有 owner/repo/tag）。 */
-    public void add(LinkParser.Result link, String owner, String repo, String tag) {
         Task t = new Task();
         t.id = UUID.randomUUID().toString();
         t.url = link.url;
         t.fileName = link.fileName;
-        t.owner = owner == null ? "" : owner;
-        t.repo = repo == null ? "" : repo;
-        t.tag = tag == null ? "" : tag;
+        t.owner = link.owner;
+        t.repo = link.repo;
+        t.tag = link.tag;
         t.treeUri = app.store.dirUri();
         t.dirName = app.store.dirName();
         t.useMirror(link.signed ? Mirror.directMirror() : app.store.selected());
@@ -76,6 +71,8 @@ public final class Downloads {
         t.error = "";
         t.retry = 0;
         final SafPart part = new SafPart(app.getContentResolver());
+        Engine.Tuning tuning = new Engine.Tuning();
+        tuning.connections = app.store.connections();
         final Engine engine = new Engine(t, part, new Engine.Host() {
             @Override public Proxy proxy() { return app.store.proxy(); }
             @Override public void changed(Task x) {
@@ -85,9 +82,8 @@ public final class Downloads {
                     app.refresh();
                 });
             }
-        }, app.userAgent, 1200);
+        }, app.userAgent, 1200, tuning);
         final Thread previous = workers.get(t.id);
-        final Thread[] holder = new Thread[1];
         Thread worker = new Thread(() -> {
             // 等上一轮彻底退出，避免两轮同时写同一个 .part
             if (previous != null) {
@@ -96,11 +92,9 @@ public final class Downloads {
             if (!engine.cancelled() && engine.run()) complete(t, engine);
             app.main.post(() -> {
                 if (engines.get(t.id) == engine) engines.remove(t.id);
-                if (workers.get(t.id) == holder[0]) workers.remove(t.id); // 不保留已结束线程
                 app.refresh();
             });
         }, "download");
-        holder[0] = worker;
         engines.put(t.id, engine);
         workers.put(t.id, worker);
         worker.start();
@@ -120,12 +114,8 @@ public final class Downloads {
     }
 
     private void complete(Task t, Engine engine) {
-        if (engine.cancelled()) return;
         try {
             String[] done = SafPart.finish(app.getContentResolver(), t);
-            // 若改名期间用户暂停/删除任务，后续清理至少要针对改名后的 URI。
-            t.partUri = done[0];
-            t.partName = done[1];
             app.main.post(() -> {
                 if (!tasks.remove(t)) return;
                 try {
@@ -142,7 +132,7 @@ public final class Downloads {
             });
         } catch (Exception e) {
             app.main.post(() -> {
-                if (engine.cancelled() || !tasks.contains(t)) return;
+                if (engine.cancelled()) return;
                 t.state = Task.FAILED;
                 t.error = "重命名失败：" + e.getMessage();
                 save();

@@ -39,9 +39,7 @@ final class Notices {
         TextView t = Kit.text(activity, "✓  已添加下载", 18, R.color.on_accent, true);
         t.setPadding(Kit.dp(activity, 28), Kit.dp(activity, 18), Kit.dp(activity, 28), Kit.dp(activity, 18));
         t.setBackground(Kit.round(Kit.color(activity, R.color.accent), Kit.dp(activity, 40)));
-        // 设计稿约定：胶囊上缘位于屏幕高度 45%，不遮挡底部操作区。
-        int top = Math.round(activity.getResources().getDisplayMetrics().heightPixels * 0.45f);
-        badge = show(t, Gravity.TOP | Gravity.CENTER_HORIZONTAL, top, 1000);
+        badge = show(t, Gravity.CENTER, 0, 1000);
     }
 
     void toast(String s) {

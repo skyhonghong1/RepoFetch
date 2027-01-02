@@ -3,7 +3,6 @@ package com.skyler.repofetch.ui;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -45,7 +44,7 @@ public class MainActivity extends Activity implements App.Ui {
         else {
             if (!handle(getIntent()) && app.store.dirUri().isEmpty()) askDirectory();
             if (Build.VERSION.SDK_INT >= 33
-                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
     }
@@ -215,9 +214,12 @@ public class MainActivity extends Activity implements App.Ui {
             LinkParser.Result r = LinkParser.parse(pending);
             if (!r.ok()) return;
             // 保留从 Release 列表带来的仓库信息（签名直链本身没有）
-            boolean hasMeta = r.signed && meta.length == 3;
-            app.downloads.add(r, hasMeta ? meta[0] : r.owner, hasMeta ? meta[1] : r.repo,
-                    hasMeta ? meta[2] : r.tag);
+            app.downloads.add(r);
+            if (r.signed && meta.length == 3) {
+                app.downloads.tasks.get(0).owner = meta[0];
+                app.downloads.tasks.get(0).repo = meta[1];
+                app.downloads.tasks.get(0).tag = meta[2];
+            }
             notices.added();
         });
     }

@@ -1,0 +1,6 @@
+name = "repofetch-mirror"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+# 改成你自己 Cloudflare 账号下的子域名
+routes = [{ pattern = "dl.example.com", custom_domain = true }]
